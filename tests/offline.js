@@ -2,7 +2,8 @@
 //   1. 檔案內沒有任何外部資源（http/https、CDN、外部字型）
 //   2. 開啟、分析、列印過程中沒有任何對外連線、沒有 JS 錯誤
 //   3. 畫面版本號與版本歷程最上面一筆一致
-//   4. 用假資料（非真實統編）跑判定規則，結果符合預期
+//   4. 用假資料（非真實統編）跑判定規則，結果符合預期；每份結果都有套繪管制提醒
+//   5. 小圖示內嵌、輸入檢查、快捷鍵、清除
 // 需要 Playwright（雲端環境已內建；本機可 npm i -D playwright）。
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -53,6 +54,16 @@ const CASES = [
     rec('112年03月01日', '繼承', '112測5', '新增', '兒一', 'T2'), rec('112年03月01日', '繼承', '112測5', '新增', '兒二', 'T3'),
     rec('112年03月01日', '繼承', '112測5', '新增', '兒三', 'T4'),
     rec('114年03月01日', '繼承', '114測5', '刪除', '兒一', '*T2'), rec('114年03月01日', '繼承', '114測5', '新增', '孫', 'T5')] },
+  { name: '三人繼承後兒一、兒二贈與兒三（回復為一人）→ 繼承共有消滅，B＝0', want: { A: 0, B: 0, D: 1, best: 0 }, recs: [
+    rec('100年01月01日', '買賣', '100測1', '新增', '父', 'T1'),
+    rec('112年03月01日', '繼承', '112測5', '刪除', '父', '*T1'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '兒一', 'T2'), rec('112年03月01日', '繼承', '112測5', '新增', '兒二', 'T3'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '兒三', 'T4'),
+    rec('113年03月01日', '贈與', '113測5', '刪除', '兒一', 'T2'), rec('113年03月01日', '贈與', '113測5', '刪除', '兒二', 'T3'),
+    rec('113年03月01日', '贈與', '113測5', '修改', '兒三', 'T4')] },
+  { name: '修正前甲乙，乙死亡由一子繼承 → A＝2，單一繼承人不另計 B', want: { A: 2, B: 0, D: 2, best: 2 }, recs: [
+    rec('080年01月01日', '買賣', '080測1', '新增', '甲', 'T1'), rec('080年01月01日', '買賣', '080測1', '新增', '乙', 'T2', '0002'),
+    rec('105年03月01日', '繼承', '105測5', '刪除', '乙', '*T2'), rec('105年03月01日', '繼承', '105測5', '新增', '乙子', 'T3')] },
   { name: '89.1.10 繼承 → 提示須調查原因發生日；無登記日期記錄 → 列出警示', want: { A: 0, B: 2, D: 2, best: 2 }, warn: ['須調查原因發生日', '沒有登記日期'], recs: [
     rec('', '買賣', '無日期件', '新增', '甲', 'T1'),
     rec('089年01月10日', '繼承', '089測3', '刪除', '甲', '*T1'),
@@ -81,13 +92,25 @@ const CASES = [
     await pg.fill('#src', c.recs.join('\n'));
     await pg.click('#run');
     const got = await pg.evaluate(() => {
-      const t = document.getElementById('out').innerText, n = (re) => { const m = t.match(re); return m ? +m[1] : null; };
-      return { A: n(/^A .*＝(\d+)$/m), B: n(/^B .*＝(\d+)$/m), D: n(/^D .*＝(\d+)$/m), best: n(/答案＝min\(C, D\)＝(\d+)/), text: t };
+      const t = document.getElementById('out').innerText;
+      const n = (k) => { const e = document.querySelector('[data-kpi="' + k + '"]'); return e ? +e.textContent : null; };
+      return { A: n('A'), B: n('B'), D: n('D'), best: n('best'), text: t };
     });
-    const ok = ['A', 'B', 'D', 'best'].every(k => got[k] === c.want[k]) && (c.warn || []).every(w => got.text.includes(w));
+    const ok = ['A', 'B', 'D', 'best'].every(k => got[k] === c.want[k]) && (c.warn || []).every(w => got.text.includes(w))
+      && got.text.includes('套繪管制提醒');
     check(c.name, ok, ok ? '' : JSON.stringify({ A: got.A, B: got.B, D: got.D, best: got.best }));
   }
 
+  await pg.fill('#src', CASES[0].recs.join('\n').replace(/^/gm, '  '));
+  await pg.click('#run');
+  check('每行前有空白也能解析', await pg.evaluate(() => { const e = document.querySelector('[data-kpi="best"]'); return e && e.textContent === '3'; }));
+  check('分頁小圖示（內嵌，不需連網）', await pg.evaluate(() => /^data:image\/svg\+xml,/.test(document.querySelector('link[rel=icon]').href)));
+  await pg.fill('#src', CASES[0].recs.join('\n'));
+  await pg.fill('#area', 'abc'); await pg.click('#run');
+  check('總面積須為正數', /總面積/.test(await pg.$eval('#out', e => e.textContent)));
+  await pg.fill('#area', '');
+  await pg.focus('#src'); await pg.keyboard.press('Control+Enter');
+  check('Ctrl＋Enter 開始分析', await pg.evaluate(() => !!document.querySelector('[data-kpi="best"]')));
   // 列印、版本歷程、輸入檢查、清除
   await pg.click('#prt');
   await pg.click('#histBtn'); await pg.click('#histClose');
