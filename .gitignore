@@ -1,2 +1,3 @@
 *.txt
 !README.md
+!tests/samples/*.txt
