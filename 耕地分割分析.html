@@ -11,6 +11,7 @@
   header { padding:20px 24px 8px; }
   .head-row { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
   h1 { margin:0 0 6px; font-size:22px; }
+  .appver { font-size:13px; font-weight:600; color:var(--muted); }
   .sub { color:var(--muted); }
   .sub a { color:var(--acc); }
   button.small { padding:6px 12px; font-size:13px; font-weight:600; flex:none; }
@@ -136,7 +137,7 @@
 <header class="no-print">
   <div class="head-row">
     <div>
-      <h1>耕地分割分析</h1>
+      <h1>耕地分割分析 <span class="appver" id="appVer"></span></h1>
       <p class="sub">直接貼上異動索引全文。內網離線可用。基準日 89.1.4，以登記日期判定；其後不久登記的繼承、拍賣等會提示須調查原因發生日。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
     </div>
     <button type="button" class="ghost small" id="histBtn">版本歷程</button>
@@ -176,13 +177,14 @@
           <h3>基準日改為 89.1.4、修正施行前共有快照鎖定、答案改與現共有人數取小</h3>
           <ul>
             <li class="fix">基準日由 89.1.28 更正為 89 年 1 月 4 日（含當日為修正施行前），一律以登記日期判定（登記簿無原因發生日期）。</li>
-            <li class="feat">繼承、拍賣、強制執行、徵收、判決等非依法律行為取得者（民法第759條，於登記前即取得），若登記日期在 89.1.4 後兩年內，報告上方與權利沿革表會加註【須調查原因發生日】：原因發生日（例如死亡日）可能早於 89.1.4，屆時應改認為修正施行前。</li>
+            <li class="feat">繼承、拍賣、強制執行、徵收、判決等非依法律行為取得者（民法第759條，於登記前即取得），若登記日期在 89.1.4 後 15 天內（89.1.5～89.1.19），報告上方與權利沿革表會加註【須調查原因發生日】：原因發生日（例如死亡日）可能早於 89.1.4，屆時應改認為修正施行前。</li>
             <li class="fix">第4款：89.1.4 以前最後的共有狀態做成「修正施行前共有快照」並鎖定；只要快照中有 1 人仍為現共有人，不論其後沿革如何，A＝快照人數（法務部110.4.8法律字第11003504580號函、內政部106.9.20台內地字第1060435414號函）。</li>
             <li class="fix">答案由 min(A＋B, 可分割所有權人數) 改回 min(A＋B, 現共有人數)（第16條第2項）。89.1.4 後非因繼承取得的非原共有人改標藍色「第4款共有存續」，計入人數但不增加宗數。</li>
             <li class="fix">第4款原共有人若其後又於 89.1.4 後繼承，已計入 A 者不再重複計入 B。</li>
             <li class="feat">沒有登記日期的記錄一律視為修正施行前，並在報告上方以黃色區塊列出、權利沿革表中標示，方便除錯。</li>
             <li class="fix">排序改為自然排序（登記次序 9 排在 10 之前、收件字號位數不同也能正確排），同日同字號再依刪除→修改→新增、貼上順序排。</li>
             <li class="fix">預計宗數須為 1 以上的整數；「清除」會一併清掉預計宗數、面積並恢復「剔除 * 統編」。</li>
+            <li class="feat">標題旁顯示版本號；新增內網運行檢查 <code>tests/offline.js</code>（斷網開啟、無對外連線、無錯誤、版本號一致、判定規則回歸測試）。</li>
           </ul>
         </div>
       </div>
@@ -302,6 +304,9 @@
   </div>
 </dialog>
 <script>
+// 版本號只寫這裡；版本歷程最上面一筆必須同號（tests/offline.js 會檢查）
+const APP_VERSION = "0.11";
+document.getElementById("appVer").textContent = "v" + APP_VERSION;
 // 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
 // before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
 // 第3款. The registry has no 原因發生日期, so 登記日期 decides; records with none are
@@ -381,7 +386,7 @@ function isNonJuristic(reason) {
   return NON_JURISTIC.has(t) || /判決|拍賣|徵收|強制執行/.test(t);
 }
 // how long after the cut-off a non-juristic registration is still flagged
-const CAUSE_CHECK_UNTIL = new Date(2002, 0, 4); // 91.1.4 = 89.1.4 + 2 年
+const CAUSE_CHECK_UNTIL = new Date(2000, 0, 19); // 89.1.19 = 89.1.4 + 15 天
 
 // natural ordering so "9" < "10" and 收件字號 numbers of different widths sort right
 const natCmp = (x, y) => String(x || "").localeCompare(String(y || ""), "zh-Hant", { numeric: true });

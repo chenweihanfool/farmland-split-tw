@@ -1,0 +1,90 @@
+// node tests/offline.js — 內網運行檢查：在「斷網」環境開啟散佈檔 耕地分割分析.html，確認
+//   1. 檔案內沒有任何外部資源（http/https、CDN、外部字型）
+//   2. 開啟、分析、列印過程中沒有任何對外連線、沒有 JS 錯誤
+//   3. 畫面版本號與版本歷程最上面一筆一致
+//   4. 用假資料（非真實統編）跑判定規則，結果符合預期
+// 需要 Playwright（雲端環境已內建；本機可 npm i -D playwright）。
+const { chromium } = require('playwright');
+const path = require('path'), fs = require('fs');
+const FILE = path.join(__dirname, '..', '耕地分割分析.html');
+const html = fs.readFileSync(FILE, 'utf8');
+const fails = [];
+const check = (name, ok, extra) => { console.log((ok ? 'PASS ' : 'FAIL ') + name + (extra ? ' ' + extra : '')); if (!ok) fails.push(name); };
+
+// --- 1. 靜態檢查 ---
+const ext = html.match(/(?:src|href)\s*=\s*["']?(?:https?:)?\/\/[^"'\s>]+|@import|url\(\s*["']?(?:https?:)?\/\//gi) || [];
+check('檔案內沒有外部資源參照', ext.length === 0, ext.join(' '));
+
+// --- 假資料 ---
+const rec = (d, r, rc, act, n, id, seq) => [
+  '部別 所有權部', '異動別 ' + act, '段小段 測試段', '地建號 0001-0000', '登記次序 ' + (seq || '0001'),
+  d ? '登記日期 ' + d + ' 登記原因 ' + r : '登記原因 ' + r,
+  '權利人統一編號 ' + id, '權利人 ' + n, '收件字號 ' + rc, ''].join('\n');
+const CASES = [
+  { name: '修正前甲乙丙，其後乙丙賣給丁戊 → 甲尚存，A＝3，答 3 筆', want: { A: 3, B: 0, D: 3, best: 3 }, recs: [
+    rec('080年01月01日', '買賣', '080測1', '新增', '甲', 'T1'), rec('080年01月01日', '買賣', '080測1', '新增', '乙', 'T2', '0002'),
+    rec('080年01月01日', '買賣', '080測1', '新增', '丙', 'T3', '0003'),
+    rec('095年05月01日', '買賣', '095測9', '刪除', '乙', 'T2'), rec('095年05月01日', '買賣', '095測9', '刪除', '丙', 'T3'),
+    rec('095年05月01日', '買賣', '095測9', '新增', '丁', 'T4'), rec('095年05月01日', '買賣', '095測9', '新增', '戊', 'T5')] },
+  { name: '89.1.4 當日登記算修正前；繼承人之一賣給外人 → 整個繼承分支不計', want: { A: 2, B: 0, D: 4, best: 2 }, recs: [
+    rec('089年01月04日', '買賣', '089測1', '新增', '甲', 'T1'), rec('089年01月04日', '買賣', '089測1', '新增', '乙', 'T2', '0002'),
+    rec('112年03月01日', '繼承', '112測5', '刪除', '乙', '*T2'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '乙一', 'T3'), rec('112年03月01日', '繼承', '112測5', '新增', '乙二', 'T4'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '乙三', 'T5'),
+    rec('113年03月01日', '買賣', '113測5', '刪除', '乙一', 'T3'), rec('113年03月01日', '買賣', '113測5', '新增', '己', 'T6')] },
+  { name: '89.1.4 後繼承三人、未移轉外人 → B＝3', want: { A: 0, B: 3, D: 3, best: 3 }, recs: [
+    rec('100年01月01日', '買賣', '100測1', '新增', '父', 'T1'),
+    rec('112年03月01日', '繼承', '112測5', '刪除', '父', '*T1'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '兒一', 'T2'), rec('112年03月01日', '繼承', '112測5', '新增', '兒二', 'T3'),
+    rec('112年03月01日', '繼承', '112測5', '新增', '兒三', 'T4')] },
+  { name: '89.1.10 繼承 → 提示須調查原因發生日；無登記日期記錄 → 列出警示', want: { A: 0, B: 2, D: 2, best: 2 }, warn: ['須調查原因發生日', '沒有登記日期'], recs: [
+    rec('', '買賣', '無日期件', '新增', '甲', 'T1'),
+    rec('089年01月10日', '繼承', '089測3', '刪除', '甲', '*T1'),
+    rec('089年01月10日', '繼承', '089測3', '新增', '子一', 'T2', '0009'), rec('089年01月10日', '繼承', '089測3', '新增', '子二', 'T3', '0010')] },
+];
+
+(async () => {
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ offline: true });          // 斷網
+  const net = [];
+  await ctx.route('**/*', r => { const u = r.request().url(); if (u.startsWith('file:')) return r.continue(); net.push(u); return r.abort(); });
+  const pg = await ctx.newPage();
+  const errs = [];
+  pg.on('pageerror', e => errs.push(e.message));
+  pg.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  await pg.goto('file://' + FILE);
+  await pg.evaluate(() => { window.print = () => {}; });
+
+  // --- 3. 版本號 ---
+  const ver = await pg.evaluate(() => ({ app: APP_VERSION, shown: document.getElementById('appVer').textContent,
+    hist: document.querySelector('.hist-ver').textContent }));
+  check('版本號一致 ' + JSON.stringify(ver), ver.shown === 'v' + ver.app && ver.hist === 'v' + ver.app);
+
+  // --- 4. 判定規則 ---
+  for (const c of CASES) {
+    await pg.fill('#src', c.recs.join('\n'));
+    await pg.click('#run');
+    const got = await pg.evaluate(() => {
+      const t = document.getElementById('out').innerText, n = (re) => { const m = t.match(re); return m ? +m[1] : null; };
+      return { A: n(/^A .*＝(\d+)$/m), B: n(/^B .*＝(\d+)$/m), D: n(/^D .*＝(\d+)$/m), best: n(/答案＝min\(C, D\)＝(\d+)/), text: t };
+    });
+    const ok = ['A', 'B', 'D', 'best'].every(k => got[k] === c.want[k]) && (c.warn || []).every(w => got.text.includes(w));
+    check(c.name, ok, ok ? '' : JSON.stringify({ A: got.A, B: got.B, D: got.D, best: got.best }));
+  }
+
+  // 列印、版本歷程、輸入檢查、清除
+  await pg.click('#prt');
+  await pg.click('#histBtn'); await pg.click('#histClose');
+  await pg.fill('#k', '-1'); await pg.click('#run');
+  check('預計宗數不得為負數', /至少|1 以上/.test(await pg.$eval('#out', e => e.textContent)));
+  await pg.fill('#area', '1'); await pg.click('#clr');
+  const cleared = await pg.evaluate(() => ['src', 'k', 'area'].every(id => document.getElementById(id).value === '') && document.getElementById('star').checked);
+  check('清除會清掉所有欄位', cleared);
+
+  // --- 2. 連線與錯誤 ---
+  check('沒有任何對外連線', net.length === 0, net.join(' '));
+  check('沒有 JS 錯誤', errs.length === 0, errs.join(' | '));
+  await b.close();
+  console.log(fails.length ? '\n失敗 ' + fails.length + ' 項' : '\n全部通過（內網可用）');
+  process.exit(fails.length ? 1 : 0);
+})();
