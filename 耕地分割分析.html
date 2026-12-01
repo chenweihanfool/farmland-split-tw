@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>耕地分割分析（農發條例第16條）</title>
+<style>
+  :root { --bg:#f4f1ea; --card:#fff; --ink:#1c1917; --muted:#78716c; --line:#e7e5e4; --acc:#1d4ed8; --ok:#166534; --no:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin:0; font: 15px/1.55 "Microsoft JhengHei","Noto Sans TC",sans-serif; background:var(--bg); color:var(--ink); }
+  header { padding:20px 24px 8px; }
+  .head-row { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+  h1 { margin:0 0 6px; font-size:22px; }
+  .sub { color:var(--muted); }
+  .sub a { color:var(--acc); }
+  button.small { padding:6px 12px; font-size:13px; font-weight:600; flex:none; }
+  main { display:grid; grid-template-columns: 1fr; gap:16px; padding:8px 24px 24px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
+  label { display:block; font-weight:600; margin:8px 0 4px; }
+  textarea { width:100%; min-height:320px; padding:12px; border:1px solid var(--line); border-radius:8px; font:13px/1.4 Consolas,"Microsoft JhengHei",monospace; resize:vertical; }
+  input[type=text], input[type=number] { width:140px; padding:8px; border:1px solid var(--line); border-radius:8px; }
+  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:8px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:700; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  #out { font-size:14px; min-height:120px; }
+  .verdict { font-size:18px; font-weight:700; margin:0 0 8px; }
+  .ok { color:var(--ok); } .no { color:var(--no); }
+  table { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
+  th, td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px 16px; font-size:12px; color:var(--muted); margin:8px 0; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .sw { display:inline-block; width:22px; height:0; border-top-width:2.5px; border-top-style:solid; }
+  .sw-inh { border-color:#166534; }
+  .sw-trans { border-color:#b91c1c; border-top-style:dashed; }
+  .sw-resur { border-color:#9ca3af; border-top-style:dotted; }
+  .box { display:inline-block; width:14px; height:14px; border-radius:3px; border-width:2px; border-style:solid; }
+  .box-ok { background:#dcfce7; border-color:#166534; }
+  .box-no { background:#fee2e2; border-color:#b91c1c; }
+  .sw-same { border-color:#c2410c; border-top-style:dashed; }
+  .calc { background:#fcfbf8; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:14px; }
+  .calc-res { margin-top:4px; padding-top:4px; border-top:1px dashed var(--line); font-size:15px; }
+  .tree-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
+  .tree-head h3 { margin:12px 0 4px; }
+  .tree-ctl { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }
+  .tree-ctl label { display:inline; margin:0; font-weight:600; }
+  .tree-ctl select { padding:3px 6px; border:1px solid var(--line); border-radius:6px; }
+  .tree-ctl .sub { font-size:12px; }
+  /* left-to-right tree: each <li> is [node][children column]; the connector between a
+     parent and its children is drawn with borders (a horizontal stub out of the parent,
+     a vertical bus spanning first→last child, a horizontal stub into each child). */
+  .ftree { overflow-x:auto; background:#fcfbf8; border:1px solid var(--line); border-radius:8px; padding:12px; margin-bottom:12px; white-space:normal; }
+  .ftree ul { list-style:none; margin:0; padding:0; }
+  .ftree li { display:flex; align-items:center; position:relative; }
+  .ftree ul.kids { display:flex; flex-direction:column; justify-content:center; position:relative; margin-left:16px; }
+  .ftree ul.kids::before { content:""; position:absolute; left:-16px; top:50%; width:16px; border-top:2px solid #a8a29e; }
+  .ftree li { --e:#a8a29e; --es:solid; }
+  .ftree ul.kids > li { padding:5px 0 5px 118px; }
+  .ftree ul.kids > li::before { content:""; position:absolute; left:0; top:0; bottom:0; border-left:2px solid #a8a29e; }
+  .ftree ul.kids > li:first-child::before { top:50%; }
+  .ftree ul.kids > li:last-child::before { bottom:50%; }
+  .ftree ul.kids > li:only-child::before { display:none; }
+  .ftree ul.kids > li::after { content:""; position:absolute; left:0; top:50%; width:118px; border-top:2px var(--es) var(--e); }
+  .ftree li.e-inh { --e:#166534; --es:solid; }
+  .ftree li.e-trans { --e:#b91c1c; --es:dashed; }
+  .ftree li.e-same { --e:#c2410c; --es:dashed; }
+  .ftree li.e-resur { --e:#9ca3af; --es:dotted; }
+  .elabel { position:absolute; left:6px; top:calc(50% - 16px); width:110px; font-size:10px; line-height:1.2; color:var(--e); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ftree li.collapsed > ul.kids { display:none; }
+  .node { position:relative; width:176px; flex:none; background:#fff; border:1.5px solid #d6d3d1; border-radius:8px; padding:5px 8px 6px 22px; font-size:11px; line-height:1.35; }
+  .node .nm { font-size:13px; font-weight:700; }
+  .node .fn { color:var(--no); font-weight:700; margin-left:2px; }
+  .node .tag { display:inline-block; font-size:10px; color:#1d4ed8; border:1px solid #bfdbfe; background:#eff6ff; border-radius:4px; padding:0 4px; margin:1px 0; }
+  .node .meta { color:#57534e; font-size:10px; }
+  .node .badge { font-weight:700; font-size:11px; margin-top:2px; }
+  .node .why { font-size:10px; color:#57534e; }
+  .node .why-no { color:var(--no); }
+  .node .gone { font-size:10px; color:#a8a29e; }
+  .node .merge { font-size:10px; }
+  .node .m-ok { color:#166534; } .node .m-no { color:#b91c1c; }
+  .node .folded { display:none; font-size:10px; color:var(--muted); font-style:italic; }
+  .ftree li.collapsed > .node .folded { display:block; }
+  .node .tg { position:absolute; left:2px; top:4px; width:17px; height:17px; padding:0; border-radius:4px; background:#f5f5f4; color:var(--ink); border:1px solid var(--line); font-size:10px; line-height:15px; font-weight:400; }
+  .node.st-root { background:#1c1917; border-color:#1c1917; color:#fff; }
+  .node.st-root .meta { color:#d6d3d1; }
+  .node.st-ok { background:#dcfce7; border:2.5px solid #166534; } .node.st-ok .badge { color:#166534; }
+  .node.st-no { background:#fee2e2; border:2.5px solid #b91c1c; } .node.st-no .badge { color:#b91c1c; } .node.st-no .why { color:#7f1d1d; }
+  .notes { font-size:12px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:6px 12px; margin-bottom:12px; }
+  .notes h4 { margin:4px 0; font-size:13px; }
+  .notes ol { list-style:none; margin:0; padding:0; }
+  .notes li { margin:4px 0; }
+  .facts { font-size:14px; }
+  dialog#historyDialog { width:min(720px, 92vw); max-height:85vh; border:0; border-radius:12px; padding:0; }
+  dialog#historyDialog::backdrop { background:rgba(28,25,23,0.5); }
+  .hist-head { position:sticky; top:0; background:var(--card); display:flex; align-items:center; justify-content:space-between; padding:14px 18px; border-bottom:1px solid var(--line); }
+  .hist-head h2 { margin:0; font-size:17px; }
+  .hist-body { padding:14px 18px 20px; overflow-y:auto; max-height:calc(85vh - 52px); }
+  .hist-timeline { position:relative; }
+  .hist-entry { display:grid; grid-template-columns:108px 24px 1fr; column-gap:0; }
+  .hist-when { text-align:right; padding:2px 12px 0 0; }
+  .hist-ver { display:inline-block; font-weight:700; font-size:13px; background:var(--acc); color:#fff; border-radius:999px; padding:1px 9px; margin-bottom:3px; }
+  .hist-date { color:var(--muted); font-size:11px; }
+  .hist-rail { position:relative; display:flex; justify-content:center; }
+  .hist-rail::before { content:""; position:absolute; top:0; bottom:-6px; width:2px; background:var(--line); }
+  .hist-entry:last-child .hist-rail::before { bottom:50%; }
+  .hist-dot { position:relative; z-index:1; width:12px; height:12px; border-radius:50%; background:#fff; border:3px solid var(--acc); margin-top:3px; }
+  .hist-card { background:#fcfbf8; border:1px solid var(--line); border-radius:10px; padding:10px 14px; margin:0 0 16px; }
+  .hist-card h3 { margin:0 0 4px; font-size:14px; }
+  .hist-card ul { margin:6px 0 0; padding-left:18px; font-size:13px; }
+  .hist-card li { margin:3px 0; }
+  .hist-card li.fix::marker { color:var(--no); }
+  .hist-card li.feat::marker { color:var(--ok); }
+  @media print {
+    body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .no-print { display:none !important; }
+    main { display:block; padding:0; }
+    .card { border:0; padding:0; }
+    .ftree { overflow:visible; border:0; background:#fff; padding:0; }
+    .node { break-inside:avoid; }
+    .notes { break-inside:avoid; }
+    table { page-break-inside:avoid; }
+    /* the tree is printed in whatever collapsed state it is in on screen; collapsed
+       branches show "已摺疊下層 N 人" in place of their children. */
+  }
+  /* printed on A3 landscape so a left-to-right tree has room */
+  @page { size:A3 landscape; margin:10mm; }
+</style>
+</head>
+<body>
+<header class="no-print">
+  <div class="head-row">
+    <div>
+      <h1>耕地分割分析</h1>
+      <p class="sub">直接貼上異動索引全文。內網離線可用。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
+    </div>
+    <button type="button" class="ghost small" id="histBtn">版本歷程</button>
+  </div>
+</header>
+<main>
+  <section class="card no-print">
+    <label for="src">異動索引內容</label>
+    <textarea id="src" placeholder="在此貼上異動索引（含地籍圖重測前後均可）…"></textarea>
+    <div class="row">
+      <label>預計宗數 <input id="k" type="number" min="1" placeholder="可空白"></label>
+      <label>總面積公頃 <input id="area" type="text" placeholder="可空白"></label>
+      <label><input id="star" type="checkbox" checked> 剔除 * 統編</label>
+    </div>
+    <div class="row">
+      <button type="button" id="run">開始分析</button>
+      <button type="button" class="ghost" id="clr">清除</button>
+      <button type="button" class="ghost" id="prt">列印報告</button>
+    </div>
+  </section>
+  <section class="card">
+    <div id="out">尚未分析。</div>
+  </section>
+</main>
+<dialog id="historyDialog" class="no-print">
+  <div class="hist-head">
+    <h2>版本歷程</h2>
+    <button type="button" class="ghost" id="histClose">關閉</button>
+  </div>
+  <div class="hist-body">
+    <div class="hist-timeline">
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.10</span><div class="hist-date">2026-10-12</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>答案改為與「可分割所有權人數」取小</h3>
+          <ul>
+            <li class="fix">原本答案＝min(A＋B, 現共有人數)，89.1.28後以買賣、拍賣等非繼承原因取得的非原共有人雖然在樹狀圖上不是「可分割」，仍被算進現共有人數，使答案偏高（例：某案例由 25 筆修正為 23 筆）。改為答案＝min(A＋B, 可分割所有權人數)。</li>
+            <li class="fix">上述非原共有人由灰色「第4款共有存續」改判為紅色「不可分割」，附法規註解⑤。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.9</span><div class="hist-date">2026-10-12</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>改採 A＋B 與現共有人數取小，樹狀圖改由左至右、可摺疊、附法規註解</h3>
+          <ul>
+            <li class="fix">基準日改為 89 年 1 月 28 日。第4款：89.1.28以前共有人與現共有人有 1 人以上重疊時，A＝89.1.28以前共有人數，否則為 0（內政部106.9.20台內地字第1060435414號函）。</li>
+            <li class="fix">第3款：89.1.28後繼承者都可單獨分割；同一被繼承人的繼承分支中任一人以非繼承原因移轉持分給分支以外的人，整個分支都不能單獨分割（內政部91.8.15台內地字第0910010422號函），同分支繼承人間移轉容許（耕地分割執行要點第10點）。B＝仍可單獨分割之繼承人數。</li>
+            <li class="fix">但書宗數＝min(A＋B, 現共有人數)。</li>
+            <li class="feat">樹狀圖改為由左至右呈現，各層可摺疊（單一節點、全部、展開至第 N 層），列印依目前摺疊狀態以 A3 橫向輸出。</li>
+            <li class="feat">不可分割的所有權人附註號，樹狀圖下方列出對應條文與函釋；摺疊的分支會在節點上註明其中不可分割者。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.8</span><div class="hist-date">2026-10-05</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>版本歷程改用對話框呈現</h3>
+          <ul>
+            <li class="feat">不再另開一個 <code>版本歷程.html</code> 頁面，改成主頁右上角「版本歷程」按鈕，按下後以對話框（<code>&lt;dialog&gt;</code>）顯示同樣的時間軸內容，維持單檔 HTML、不用額外開分頁。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.7</span><div class="hist-date">2026-10-05</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>修正樹狀圖邊線重疊與分支標示、列印空白頁</h3>
+          <ul>
+            <li class="fix">部分共有人除了最初取得持分外，後來又吸收另一筆非繼承移轉（例如既有共有人再收到他人贈與）時，原本每筆來源都畫成一條完整樹狀邊，導致這條「後來合併」的邊跨越好幾個世代、穿過中間世代的方框與標籤造成重疊。改為只把「最早取得」的那條邊畫成主要分支，後續合併的來源改成方框內文字標示（「＋姓名 原因 日期 併入」）。</li>
+            <li class="fix">樹狀圖的綠／紅分支標示原本跟著「第3/4款最終是否適用」整體結論走；v0.6 新增「至少需2個合格分支」規則後，只剩1個合格分支時結論是「不適用」，導致所有現所有人都顯示中性灰色，看不出是哪個分支造成不合格。改為顏色標示跟著「但書概念本身是否相關」走，即使結論是「不適用」仍逐分支顯示原因。</li>
+            <li class="fix">樹狀圖是分頁時不可切割的區塊，若搭配前面的標題／圖例剛好超出一頁可用高度，會被整個推到下一頁，留下只有標題／圖例的幾乎空白頁。改為把標題、圖例、樹狀圖包成一區塊一起避免跨頁斷開，並在列印時等比縮小樹狀圖。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.6</span><div class="hist-date">2026-10-05</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>修正「修改」動作合併持分漏洞，宗數上限改採「至少2個合格分支」</h3>
+          <ul>
+            <li class="fix">非繼承移轉（買賣／贈與／信託等）的對象若是既有共有人（登記動作為「修改」而非「新增」，即併入既有持分），原邏輯沒有更新其合格狀態，導致該分支被誤判為仍然合格。地籍簿不記錄持分來源細分，吸收非繼承移轉後整個分支視為不再合格；繼承與地籍圖重測造成的合併不受影響。</li>
+            <li class="fix">第3、4款適用門檻由「合格分支數 ≥ 1」改為「≥ 2」：只剩 1 個合格分支時視為不適用（不能分割），不再把上限灌水顯示成 2 筆。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.5</span><div class="hist-date">2026-10-05</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>解析修正、第3款逐分支邏輯、移轉樹狀圖與列印</h3>
+          <ul>
+            <li class="fix">異動索引切分改以每筆記錄開頭的「部別」辨識，不再依賴「<code>--------</code>」分隔線。地政事務所實際匯出格式常以空白行分隔，原邏輯會把整份索引誤判成一個區塊、只解析到第一筆，報告幾乎空白。</li>
+            <li class="fix">第3款比照第4款原則修正：原本「任一繼承人將持分移轉予非繼承人，整筆地即喪失第3款資格」，改為逐分支判斷——只有實際被移轉的分支不列入宗數上限，其餘未移轉的繼承人分支仍可計入。</li>
+            <li class="feat">新增「移轉樹狀圖」：重建每筆持分的移轉脈絡，繪成可列印的 SVG 樹狀圖，現所有人依合格與否標示綠／紅／灰，邊線依繼承／重測／非繼承移轉分色。</li>
+            <li class="feat">新增「列印報告」按鈕與 <code>@media print</code> 樣式，列印時隱藏輸入欄位。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.4</span><div class="hist-date">2026-09-23</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>修正第16條第1項第4款分割宗數上限計算邏輯</h3>
+          <ul>
+            <li class="fix">原邏輯誤認「修法（89年1月4日）後買賣／贈與仍得依第4款分割」，宗數上限僅取修法前與申請時可計人數的較小值。依內政部相關函釋修正為：修法後任一原共有人（或其繼承人）之分支，若再經買賣、贈與、交換等非繼承原因移轉予他人，該分支即不再列入宗數上限；全部原分支皆已移轉者，第4款完全不適用。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.3</span><div class="hist-date">2026-09-23</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>完整版分析頁首次上線</h3>
+          <ul>
+            <li class="feat">取代原本的佔位檔，提供完整的共有耕地分割分析：貼上異動索引全文、依登記事件重建共有人沿革，依農發條例第16條第1項第3款、第4款與0.25公頃本文判斷可否分割。</li>
+            <li class="feat">統一編號開頭 <code>*</code>（死亡者）預設不計入現共有人數；地籍圖重測視為同一宗。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.2</span><div class="hist-date">2026-09-23</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>專案建立</h3>
+          <ul>
+            <li>建立 repo 骨架與 README，說明工具用途與使用方式；<code>耕地分割分析.html</code> 當時僅為待補內容的佔位頁面。</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</dialog>
+<script>
+// 89.1.28 is the cut-off the analysis uses for both provisions: owners holding on or
+// before it are the 第4款 "pre-amendment co-owners"; inheritance after it is 第3款.
+const AMEND = new Date(2000, 0, 28);
+const AMEND_LABEL = "89.1.28";
+const INHERIT = new Set(["繼承", "分割繼承", "遺贈", "遺囑繼承"]);
+const SKIP = new Set(["住址變更","更正","查封","塗銷查封","書狀換給","書狀補給","註記","塗銷註記","使用編定","逕為分割","設定","清償","禁止處分","塗銷禁止處分","遺囑執行人登記","統一編號更正","分區調整"]);
+const ROC = /(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/;
+
+// 法規註解: fixed numbering so the same mark means the same thing on screen and paper.
+const NOTES = {
+  n1: { mark: "①", title: "非" + AMEND_LABEL + "前原共有人（或原共有人均已非現共有人），亦非其後繼承取得",
+        text: "農業發展條例第16條第1項第4款：「本條例中華民國八十九年一月四日修正施行前之共有耕地，得分割為單獨所有。」同條第2項：分割後之宗數，不得超過共有人人數。內政部106年9月20日台內地字第1060435414號函：89年修正前共有，修正後分別因繼承、拍賣、贈與及信託等原因移轉，均已非原共有人，應不得依第16條第1項第4款分割。本所有權人亦非" + AMEND_LABEL + "後繼承取得，無第3款適用。" },
+  n2: { mark: "②", title: "第3款繼承分支已有非繼承移轉",
+        text: "農業發展條例第16條第1項第3款：「本條例中華民國八十九年一月四日修正施行後所繼承之耕地，得分割為單獨所有。」內政部91年8月15日台內地字第0910010422號函：未依第16條第1項第3款申請分割共有耕地為單獨所有，而將繼受持分移轉他人，不得再適用該條項第3款規定辦理分割。同一被繼承人之繼承分支中任一人將持分以買賣、贈與、信託等非繼承原因移轉予該分支以外之人，整個分支均不得單獨分割。" },
+  n3: { mark: "③", title: "受讓繼承分支以外之持分",
+        text: "耕地分割執行要點第10點僅容許「繼承人辦理繼承登記後，將繼受持分移轉予（同一分支之）繼承人」仍依第16條第1項第3款分割（內政部106年7月31日台內地字第1060428385號函）。本所有權人於" + AMEND_LABEL + "後以非繼承原因受讓該分支以外之持分，地籍資料不區分持分來源，從嚴認定不得單獨依第3款分割。" },
+  n4: { mark: "④", title: "同一繼承分支內之持分移轉（容許）",
+        text: "耕地分割執行要點第10點：繼承人辦理繼承登記後，將繼受持分移轉予繼承人者，得依本條例第十六條第一項第三款規定辦理分割（內政部106年7月31日台內地字第1060428385號函）。同一被繼承人之繼承人間移轉持分，不影響該分支之第3款適用。" },
+  n5: { mark: "⑤", title: AMEND_LABEL + "後以非繼承原因取得之非原共有人",
+        text: "本所有權人非" + AMEND_LABEL + "以前之共有人，係其後以買賣、拍賣、贈與、信託等非繼承原因取得持分，亦非" + AMEND_LABEL + "後繼承取得。內政部106年9月20日台內地字第1060435414號函：修正後因拍賣、贈與及信託等原因移轉，已非原共有人；耕地分割執行要點第11點：分割後之宗數不得超過修正前共有人數。本所有權人不得單獨分得一宗，應與其他共有人維持共有，不計入可分割所有權人數。" }
+};
+
+function rocToDate(t) {
+  const m = String(t || "").match(ROC);
+  if (!m) return null;
+  let y = +m[1], mo = +m[2], d = +m[3];
+  if (y < 1911) y += 1911;
+  return new Date(y, mo - 1, d);
+}
+function fmt(dt) {
+  if (!dt) return "—";
+  const y = dt.getFullYear() - 1911;
+  return String(y).padStart(3, "0") + "." + String(dt.getMonth()+1).padStart(2,"0") + "." + String(dt.getDate()).padStart(2,"0");
+}
+function grab(block, label) {
+  if (label === "權利人") {
+    const m = block.match(/^權利人(?!統一)[ \t]*(\S[^\r\n]*)/m);
+    return m ? m[1].trim() : "";
+  }
+  if (label === "登記日期") {
+    const m = block.match(/登記日期\s*(.*?)(?=登記原因|$)/);
+    return m ? m[1].trim() : "";
+  }
+  if (label === "收件字號") {
+    const m = block.match(/收件字號\s*([^\r\n]*)/);
+    return m ? m[1].trim() : "";
+  }
+  const m = block.match(new RegExp(label + "\\s+(\\S+)"));
+  return m ? m[1].trim() : "";
+}
+function parseRecord(block) {
+  if (!block.includes("部別")) return null;
+  return {
+    bu: grab(block, "部別"),
+    action: grab(block, "異動別"),
+    section: grab(block, "段小段"),
+    parcel: grab(block, "地建號"),
+    seq: grab(block, "登記次序"),
+    date: rocToDate(grab(block, "登記日期")),
+    reason: grab(block, "登記原因"),
+    idno: grab(block, "權利人統一編號"),
+    name: grab(block, "權利人"),
+    receipt: grab(block, "收件字號")
+  };
+}
+function isStar(id) { return String(id || "").startsWith("*"); }
+// a person's 統編 gains a leading * once they die, so compare identities without it
+function normKey(k) { return String(k || "").replace(/^\*/, ""); }
+function keyOf(r) { return normKey(r.idno) || r.name; }
+
+function replay(recs) {
+  const own = recs.filter(r => r.bu.includes("所有權"));
+  const mark = recs.filter(r => r.bu.includes("標示"));
+  const a = {
+    section: (own[0] || mark[0] || {}).section || "",
+    parcel: (own[0] || mark[0] || {}).parcel || "",
+    parcels: [...new Set(own.map(r => (r.section||"") + " " + (r.parcel||"")))],
+    created: null, createdReason: "",
+    events: [], current: [], amend: [], lastSole: null, lastSoleReason: "",
+    originDate: null, originReason: "", lineage: [],
+    // 第3款 inheritance branches: one per post-cut-off inheritance event (one decedent's
+    // estate). A branch is tainted once any member transfers share outside it.
+    groups: new Map()
+  };
+  for (const r of mark) {
+    if (r.reason === "分割" && r.action === "新增") {
+      a.created = r.date; a.createdReason = "分割";
+    }
+  }
+  const sorted = [...own].sort((x,y) => {
+    const dx = x.date ? x.date.getTime() : 0, dy = y.date ? y.date.getTime() : 0;
+    if (dx !== dy) return dx - dy;
+    return (x.receipt||"").localeCompare(y.receipt||"") || (x.seq||"").localeCompare(y.seq||"") || (x.action||"").localeCompare(y.action||"");
+  });
+  const batches = [];
+  let cur = [];
+  const pushIf = (r) => {
+    if (SKIP.has(r.reason) && (r.action === "修改" || r.action === "相關異動")) return false;
+    if (r.action === "相關異動") return false;
+    if (!r.name && !r.idno) return false;
+    return true;
+  };
+  for (const r of sorted) {
+    if (!pushIf(r)) continue;
+    if (!cur.length) { cur = [r]; continue; }
+    const same = cur[0].date && r.date && cur[0].date.getTime() === r.date.getTime()
+      && cur[0].receipt === r.receipt && cur[0].reason === r.reason;
+    if (same) cur.push(r); else { batches.push(cur); cur = [r]; }
+  }
+  if (cur.length) batches.push(cur);
+
+  const owners = new Map();
+  const order = { "刪除": 0, "修改": 1, "新增": 2, "X": 2 };
+  let gSeq = 0;
+  let originR = null, originD = null;
+  for (const batch of batches) {
+    const reason = batch[0].reason;
+    const date = batch[0].date;
+    const isResurvey = reason === "地籍圖重測";
+    const isInherit = INHERIT.has(reason);
+    const isPreAmend = date && date <= AMEND;
+    const isTransfer = !isResurvey && !isInherit;
+    const preSize = owners.size;
+    const dels = batch.filter(r => r.action === "刪除");
+    const adds = batch.filter(r => r.action === "新增" || r.action === "X");
+    const mods = batch.filter(r => r.action === "修改");
+
+    // Who gave and who received. A 刪除 means the giver's whole share left; without
+    // one, a non-inheritance batch that adds a new person while modifying an existing
+    // one is a partial transfer (the modified owner kept part of their share). A batch
+    // of only 修改 records can't tell direction from the registry, so every party is
+    // treated as both giver and receiver (stricter, see 從嚴 note in n3).
+    let fromR = [], toR = adds, partial = false, dirUnknown = false;
+    if (dels.length) { fromR = dels; toR = adds.concat(mods); }
+    else if (isTransfer && adds.length && mods.length) { fromR = mods; toR = adds; partial = true; }
+    else if (isTransfer && mods.length >= 2 && !adds.length) { fromR = mods; toR = mods; dirUnknown = true; }
+
+    const stateByName = new Map();
+    for (const r of dels) {
+      const ex = owners.get(keyOf(r));
+      if (ex) stateByName.set(r.name, { group: ex.group, selfTaint: ex.selfTaint });
+    }
+
+    let newGroup = null;
+    if (isInherit && !isPreAmend) {
+      const parent = [...stateByName.values()].map(s => s.group).find(g => g != null);
+      newGroup = { id: ++gSeq, parent: parent == null ? null : parent, date, reason,
+                   decedents: dels.map(r => ({ key: keyOf(r), name: r.name })), tainted: null };
+      a.groups.set(newGroup.id, newGroup);
+    }
+
+    // 第3款 branch bookkeeping for post-cut-off non-inheritance transfers.
+    const selfTaintKeys = new Set();
+    let sameLevel = false;
+    if (isTransfer && !isPreAmend && fromR.length && toR.length) {
+      const groupOf = (r) => { const o = owners.get(keyOf(r)); return o ? o.group : null; };
+      let allInside = true;
+      for (const f of fromR) {
+        const g = groupOf(f);
+        const others = toR.filter(t => keyOf(t) !== keyOf(f));
+        if (!others.length) continue;
+        const outside = others.filter(t => g == null || groupOf(t) !== g);
+        if (outside.length) allInside = false;
+        if (g != null && outside.length) {
+          const grp = a.groups.get(g);
+          if (grp && !grp.tainted) grp.tainted = { from: f.name, to: outside.map(t => t.name), reason, date };
+        }
+      }
+      for (const t of toR) {
+        const o = owners.get(keyOf(t));
+        if (!o || o.group == null) continue;
+        const givers = fromR.filter(f => keyOf(f) !== keyOf(t));
+        if (givers.some(f => groupOf(f) !== o.group)) selfTaintKeys.add(keyOf(t));
+      }
+      sameLevel = allInside && fromR.some(f => groupOf(f) != null);
+    }
+
+    for (const r of [...batch].sort((x,y) => (order[x.action] ?? 9) - (order[y.action] ?? 9))) {
+      const k = keyOf(r);
+      if (r.action === "新增" || r.action === "X") {
+        const ex = owners.get(k);
+        let group = null, selfTaint = false;
+        if (isResurvey) {
+          const s = stateByName.get(r.name);
+          if (s) { group = s.group; selfTaint = s.selfTaint; }
+        } else if (ex) {
+          group = ex.group; selfTaint = ex.selfTaint || selfTaintKeys.has(k);
+        } else if (newGroup) {
+          group = newGroup.id;
+        }
+        owners.set(k, { idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group, selfTaint });
+      } else if (r.action === "刪除") {
+        owners.delete(k);
+        if (isResurvey) {
+          for (const [ok, ov] of [...owners]) {
+            if (ov.name === r.name) owners.delete(ok);
+          }
+        }
+      } else if (r.action === "修改") {
+        if (owners.has(k)) {
+          const o = owners.get(k);
+          o.name = r.name || o.name;
+          o.seq = r.seq || o.seq;
+          if (selfTaintKeys.has(k)) o.selfTaint = true;
+        } else owners.set(k, { idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group: null, selfTaint: false });
+      }
+    }
+
+    if (!dirUnknown && (fromR.length || toR.length)) {
+      a.lineage.push({
+        date, reason, partial, sameLevel,
+        from: fromR.filter(r => r.name || r.idno).map(r => ({ key: keyOf(r), name: r.name, idno: r.idno })),
+        to: toR.filter(r => r.name || r.idno).map(r => ({ key: keyOf(r), name: r.name, idno: r.idno }))
+      });
+    }
+    const postSize = owners.size;
+    if (!isResurvey && preSize <= 1 && postSize >= 2) {
+      originR = reason; originD = date;
+    } else if (postSize <= 1) {
+      originR = null; originD = null;
+    }
+    a.events.push({
+      date, reason, n: owners.size,
+      names: [...owners.values()].map(o => o.name),
+      changed: batch.map(x => x.name).filter(Boolean).join("、"),
+      section: batch[0].section, parcel: batch[0].parcel
+    });
+    if (isPreAmend) a.amend = [...owners.values()].map(o => ({...o}));
+    if (owners.size === 1 && !isResurvey) {
+      a.lastSole = date;
+      a.lastSoleReason = reason;
+    }
+    if (!a.section && batch[0].section) a.section = batch[0].section;
+    if (batch[0].parcel && batch[0].parcel !== "部別") a.parcel = batch[0].parcel;
+  }
+  a.current = [...owners.values()];
+  a.originReason = originR || "";
+  a.originDate = originD;
+  return a;
+}
+
+function countable(list, dropStar) {
+  const seen = new Set();
+  const out = [];
+  for (const o of list) {
+    if (dropStar && isStar(o.idno)) continue;
+    const k = normKey(o.idno || o.name);
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(o);
+  }
+  return out;
+}
+
+// 第3款 status of one owner's holding: it counts only if it came from a post-cut-off
+// inheritance, the owner hasn't absorbed share from outside their branch, and neither
+// their branch nor any branch it descends from has transferred share out of itself.
+function inheritStatus(o, groups) {
+  if (o.group == null) return { ok: false, kind: "none" };
+  if (o.selfTaint) return { ok: false, kind: "self", group: groups.get(o.group) };
+  let g = groups.get(o.group);
+  while (g) {
+    if (g.tainted) return { ok: false, kind: "taint", group: g };
+    g = g.parent == null ? null : groups.get(g.parent);
+  }
+  return { ok: true, kind: "ok", group: groups.get(o.group) };
+}
+
+function judge(a, kWant, area, dropStar) {
+  const cur = countable(a.current, dropStar);
+  const D = cur.length;
+  const pre = countable(a.amend, false);
+  const preKeys = new Set(pre.map(o => normKey(o.idno || o.name)));
+  const overlap = cur.filter(o => preKeys.has(normKey(o.idno || o.name)));
+  const overlapKeys = new Set(overlap.map(o => normKey(o.idno || o.name)));
+  const terminatedAfter = a.events.some(ev => ev.date && ev.date > AMEND && ev.n <= 1 && ev.reason !== "地籍圖重測");
+  const createdAfter = a.created && a.created > AMEND && a.createdReason === "分割";
+
+  // Step 1 — 第4款: A = number of co-owners on the cut-off date, provided at least one
+  // of them is still a current co-owner.
+  let A = 0;
+  const art4why = [];
+  if (pre.length < 2) {
+    art4why.push(AMEND_LABEL + "時非共有（當時可計：" + (pre.map(x => x.name).join("、") || "無") + "），第4款不適用，A＝0。");
+  } else if (createdAfter) {
+    art4why.push("本筆因地號分割新產生於" + AMEND_LABEL + "後（地籍圖重測除外），第4款不適用，A＝0。");
+  } else if (terminatedAfter) {
+    art4why.push(AMEND_LABEL + "後曾成為單獨所有（" + fmt(a.lastSole) + "「" + a.lastSoleReason + "」），原共有關係已消滅，第4款不適用，A＝0。");
+  } else if (!overlap.length) {
+    art4why.push(AMEND_LABEL + "以前共有人（" + pre.map(x => x.name).join("、") + "，共 " + pre.length + " 人）均已非現共有人，依內政部106.9.20台內地字第1060435414號函不得依第4款分割，A＝0。" + NOTES.n1.mark);
+  } else {
+    A = pre.length;
+    art4why.push(AMEND_LABEL + "以前共有人：" + pre.map(x => x.name).join("、") + "（共 " + pre.length + " 人）。");
+    art4why.push("與現共有人重疊：" + overlap.map(x => x.name).join("、") + "（" + overlap.length + " 人，至少 1 人即可）→ A＝" + pre.length + "。");
+  }
+
+  // Step 2 — 第3款: B = current owners holding through an untainted post-cut-off
+  // inheritance branch.
+  const status = new Map(); // normKey -> {cls, label, note, detail, basis}
+  const heirsOK = [], heirsNo = [];
+  for (const o of cur) {
+    const k = normKey(o.idno || o.name);
+    const ih = inheritStatus(o, a.groups);
+    if (ih.ok) heirsOK.push(o);
+    else if (ih.kind !== "none") heirsNo.push({ o, ih });
+    let st;
+    if (A > 0 && overlapKeys.has(k)) {
+      st = { cls: "ok", label: "可分割・第4款原共有人", basis: "4" };
+    } else if (ih.ok) {
+      st = { cls: "ok", label: "可分割・第3款繼承", basis: "3",
+             detail: "繼承自 " + (ih.group.decedents.map(d => d.name).join("、") || "？") + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）" };
+    } else if (ih.kind === "taint") {
+      const t = ih.group.tainted;
+      st = { cls: "no", label: "不可分割", note: "n2",
+             detail: "所屬分支（被繼承人 " + (ih.group.decedents.map(d => d.name).join("、") || "？") + "）於 " + fmt(t.date) + " 由 " + t.from + " 以「" + t.reason + "」移轉予 " + t.to.join("、") };
+    } else if (ih.kind === "self") {
+      st = { cls: "no", label: "不可分割", note: "n3", detail: "受讓繼承分支以外之持分" };
+    } else if (A > 0) {
+      st = { cls: "no", label: "不可分割", note: "n5", detail: "非原共有人，" + AMEND_LABEL + "後以非繼承原因取得" };
+    } else {
+      st = { cls: "no", label: "不可分割", note: "n1",
+             detail: pre.length >= 2 ? "非" + AMEND_LABEL + "前共有人，亦非其後繼承" : "非" + AMEND_LABEL + "後繼承取得" };
+    }
+    status.set(k, st);
+  }
+  const B = heirsOK.length;
+  const art3why = [];
+  if (!a.groups.size) {
+    art3why.push(AMEND_LABEL + "後無繼承取得之持分，B＝0。");
+  } else {
+    art3why.push("仍可單獨分割之繼承人：" + (heirsOK.map(o => o.name).join("、") || "無") + " → B＝" + B + "。");
+    for (const { o, ih } of heirsNo) {
+      art3why.push(o.name + "：" + status.get(normKey(o.idno || o.name)).detail + "，不得單獨分割。" + NOTES[ih.kind === "taint" ? "n2" : "n3"].mark);
+    }
+  }
+
+  // Step 3 — C = A + B, answer = min(C, E), where E counts only the current owners
+  // judged 可分割 (an owner who can't take a parcel alone doesn't add one).
+  // A split into one parcel is no split.
+  const C = A + B;
+  const E = [...status.values()].filter(st => st.cls === "ok").length;
+  const best = D >= 2 ? Math.min(C, E) : 0;
+  const maxProviso = best >= 2 ? best : null;
+
+  const ks = kWant ? [kWant] : [...new Set([maxProviso, D, D + 1].filter(x => x != null && x >= 1))].sort((x, y) => x - y);
+  const results = ks.map(k => {
+    const why = [];
+    const okP = maxProviso != null && k <= maxProviso;
+    if (maxProviso != null) {
+      why.push(okP
+        ? "但書：宗數 " + k + " ≦ 上限 " + maxProviso + "（A＋B＝" + C + "，可分割所有權人數 E＝" + E + "，取小）。"
+        : "但書：宗數 " + k + " 超過上限 " + maxProviso + "。");
+    } else why.push("第3、4款可分割宗數不足 2 筆，不能依但書分割。");
+    let okT = null;
+    if (area != null) {
+      okT = area >= 0.25 * k;
+      why.push("本文0.25公頃：總面積 " + area + "，" + k + "宗至少需 " + (0.25*k) + " → " + (okT ? "達標" : "不足") + "。");
+    } else why.push("未填面積。若每宗每人皆達0.25公頃（" + k + "宗至少 " + (0.25*k) + " 公頃）仍可走本文。");
+    let verdict = "原則不可以；僅在每宗達0.25公頃時可以";
+    if (okP) verdict = "可以（但書）";
+    else if (okT === true) verdict = "可以（本文0.25公頃）";
+    else if (okT === false) verdict = "不可以";
+    return { k, verdict, why, okP };
+  });
+
+  return { A, B, C, D, E, best, maxProviso, pre, preKeys, overlap, status, art4why, art3why, results,
+           names: cur.map(o => o.name + " " + (o.idno || "")).join("、") };
+}
+
+function buildTree(a) {
+  // Each node is one continuous holding period for a person. A person who fully
+  // disposes of a share and later acquires a *different* share (e.g. re-inherits
+  // from someone else) gets a new node, not the same one re-opened, otherwise the
+  // tree would show a false cycle (parent of their own ancestor).
+  const nodes = new Map(); // nodeId -> node
+  const openId = new Map(); // key -> currently-open nodeId for that key, if any
+  const occurrence = new Map(); // key -> how many nodes created for that key so far
+  function ensureOpen(key, name, idno) {
+    let id = openId.get(key);
+    if (!id) {
+      const c = (occurrence.get(key) || 0) + 1;
+      occurrence.set(key, c);
+      id = key + "#" + c;
+      nodes.set(id, { id, key, name, idno, parents: [], children: [], firstDate: null, firstReason: "", lastDate: null, lastReason: "", current: false, owner: null });
+      openId.set(key, id);
+    }
+    return nodes.get(id);
+  }
+  for (const edge of a.lineage) {
+    const pairs = [];
+    if (edge.from.length === 0) {
+      for (const t of edge.to) pairs.push({ from: null, to: t, ambiguous: false });
+    } else if (edge.from.length === 1) {
+      // single source fanning out to one or more recipients (e.g. inheritance split) — unambiguous
+      for (const t of edge.to) pairs.push({ from: edge.from[0], to: t, ambiguous: false });
+    } else if (edge.to.length === 1) {
+      // multiple sources consolidating into one recipient — unambiguous
+      for (const f of edge.from) pairs.push({ from: f, to: edge.to[0], ambiguous: false });
+    } else if (edge.from.length === edge.to.length) {
+      // several sources and several recipients under the same receipt — pairing by
+      // position is a best guess, not certain, since the raw records don't state who
+      // transferred to whom
+      for (let i = 0; i < edge.from.length; i++) pairs.push({ from: edge.from[i], to: edge.to[i], ambiguous: true });
+    } else {
+      for (const f of edge.from) for (const t of edge.to) pairs.push({ from: f, to: t, ambiguous: true });
+    }
+    for (const p of pairs) {
+      if (p.from && p.from.key === p.to.key) continue;
+      const toNode = ensureOpen(p.to.key, p.to.name, p.to.idno);
+      if (toNode.firstDate == null) { toNode.firstDate = edge.date; toNode.firstReason = edge.reason; }
+      if (p.from) {
+        const fromNode = ensureOpen(p.from.key, p.from.name, p.from.idno);
+        fromNode.lastDate = edge.date; fromNode.lastReason = edge.reason;
+        const e = { reason: edge.reason, date: edge.date, ambiguous: p.ambiguous, sameLevel: edge.sameLevel };
+        if (!toNode.parents.some(x => x.id === fromNode.id)) toNode.parents.push({ id: fromNode.id, ...e });
+        if (!fromNode.children.some(x => x.id === toNode.id)) fromNode.children.push({ id: toNode.id, ...e });
+      }
+    }
+    // the "from" side's share is now fully gone (unless it was a partial transfer);
+    // a later re-acquisition under the same key is a distinct holding and must open a
+    // fresh node.
+    if (!edge.partial) for (const f of edge.from) openId.delete(f.key);
+  }
+  for (const o of a.current) {
+    const n = ensureOpen(keyOf(o), o.name, o.idno);
+    n.current = true; n.owner = o;
+  }
+  // A node can have more than one incoming edge (e.g. someone who already held a
+  // share later absorbs a gift from a sibling). Drawing every such edge as a full
+  // tree branch produces a DAG; instead the chronologically first acquisition
+  // (parents[0]) is the tree's actual shape and later incoming edges are surfaced as
+  // a short text note on the receiving box.
+  for (const n of nodes.values()) {
+    n.primaryParent = n.parents.length ? n.parents[0] : null;
+    n.mergeParents = n.parents.slice(1);
+  }
+  const primaryChildren = new Map(); // parentId -> [childId,...]
+  for (const n of nodes.values()) {
+    if (n.primaryParent) {
+      const arr = primaryChildren.get(n.primaryParent.id) || [];
+      arr.push(n.id);
+      primaryChildren.set(n.primaryParent.id, arr);
+    }
+  }
+  const roots = [...nodes.values()].filter(n => !n.primaryParent);
+  return { nodes, roots, primaryChildren };
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Left-to-right tree as nested HTML lists, so each level can be collapsed in the page
+// and the printout follows whatever is collapsed at that moment.
+function renderTree(a, j, usedNotes) {
+  const { nodes, roots, primaryChildren } = buildTree(a);
+  if (!nodes.size) return { html: "", maxDepth: 0 };
+  // decedent node of a tainted branch gets a note so the cause is visible where it starts
+  const taintedAt = new Map();
+  for (const g of a.groups.values()) {
+    if (!g.tainted) continue;
+    for (const d of g.decedents) taintedAt.set(d.key + "@" + (g.date ? g.date.getTime() : ""), g);
+  }
+  let maxDepth = 1;
+  const edgeClass = (e) => {
+    if (!e) return "e-none";
+    if (INHERIT.has(e.reason)) return "e-inh";
+    if (e.reason === "地籍圖重測") return "e-resur";
+    return e.sameLevel ? "e-same" : "e-trans";
+  };
+  const statusOfNode = (n) => n.current && n.owner ? j.status.get(normKey(n.owner.idno || n.owner.name)) : null;
+  // what a collapsed branch hides: how many people, and which of them are 不可分割
+  // (with their 註) so a folded printout still shows that a branch was disqualified
+  function foldedText(id) {
+    let total = 0;
+    const no = [], marks = new Set();
+    (function walk(pid) {
+      for (const c of (pid == null ? roots.map(r => r.id) : (primaryChildren.get(pid) || []))) {
+        total++;
+        const st = statusOfNode(nodes.get(c));
+        if (st && st.cls === "no") { no.push(nodes.get(c).name); if (st.note) marks.add(NOTES[st.note].mark); }
+        walk(c);
+      }
+    })(id);
+    return "（已摺疊下層 " + total + " 人" + (no.length ? "；其中不可分割：" + no.join("、") + " 註" + [...marks].join("") : "") + "）";
+  }
+  function li(n, depth) {
+    maxDepth = Math.max(maxDepth, depth);
+    const kids = primaryChildren.get(n.id) || [];
+    const e = n.primaryParent;
+    const elabel = e ? e.reason + (e.ambiguous ? "？" : "") + " " + fmt(e.date) + (e.sameLevel ? " " + NOTES.n4.mark : "")
+                     : (n.firstReason ? n.firstReason + " " + fmt(n.firstDate) : "");
+    if (e && e.sameLevel) usedNotes.add("n4");
+    let cls = "st-hist", badge = "", detail = "", noteMark = "";
+    if (n.current && n.owner) {
+      const st = statusOfNode(n);
+      if (st) {
+        cls = "st-" + st.cls; badge = st.label; detail = st.detail || "";
+        if (st.note) { noteMark = NOTES[st.note].mark; usedNotes.add(st.note); }
+      }
+    }
+    const tags = [];
+    if (j.preKeys.has(normKey(n.key)) && (!n.firstDate || n.firstDate <= AMEND)) tags.push(AMEND_LABEL + "前共有");
+    const tg = n.lastDate ? taintedAt.get(n.key + "@" + n.lastDate.getTime()) : null;
+    let h = "<li class='" + edgeClass(e) + "' data-depth='" + depth + "'>";
+    if (elabel) h += "<span class='elabel'>" + esc(elabel) + "</span>";
+    h += "<div class='node " + cls + "'>";
+    if (kids.length) h += "<button type='button' class='tg no-print' aria-label='摺疊／展開'>▾</button>";
+    h += "<div class='nm'>" + esc(n.name || "(未知)") + (noteMark ? "<sup class='fn'>" + noteMark + "</sup>" : "") + "</div>";
+    if (tags.length) h += "<div class='tag'>" + esc(tags.join("・")) + "</div>";
+    h += "<div class='meta'>" + esc((n.firstReason || "起登") + " " + fmt(n.firstDate)) + "</div>";
+    if (badge) h += "<div class='badge'>" + esc(badge) + "</div>";
+    if (detail) h += "<div class='why'>" + esc(detail) + (noteMark ? " 註" + noteMark : "") + "</div>";
+    if (!n.current && n.lastDate) h += "<div class='gone'>" + esc("已" + n.lastReason + " " + fmt(n.lastDate)) + "</div>";
+    if (tg) { h += "<div class='why why-no'>此繼承分支已有非繼承移轉 註" + NOTES.n2.mark + "</div>"; usedNotes.add("n2"); }
+    for (const mp of n.mergeParents) {
+      const src = nodes.get(mp.id);
+      const same = mp.sameLevel;
+      if (same) usedNotes.add("n4");
+      h += "<div class='merge " + (INHERIT.has(mp.reason) || same ? "m-ok" : "m-no") + "'>"
+         + esc("＋" + (src ? src.name : "？") + " " + mp.reason + " " + fmt(mp.date) + " 併入" + (same ? " " + NOTES.n4.mark : "")) + "</div>";
+    }
+    if (kids.length) h += "<div class='folded'>" + esc(foldedText(n.id)) + "</div>";
+    h += "</div>";
+    if (kids.length) h += "<ul class='kids'>" + kids.map(c => li(nodes.get(c), depth + 1)).join("") + "</ul>";
+    return h + "</li>";
+  }
+  let h = "<ul class='ftree-root'><li class='e-none' data-depth='0'><div class='node st-root'>"
+        + "<button type='button' class='tg no-print' aria-label='摺疊／展開'>▾</button>"
+        + "<div class='nm'>" + esc(((a.section || "") + " " + (a.parcel || "")).trim() || "本筆土地") + "</div>"
+        + "<div class='meta'>基準日 " + AMEND_LABEL + "</div>"
+        + "<div class='folded'>" + esc(foldedText(null)) + "</div>"
+        + "</div><ul class='kids'>" + roots.map(n => li(n, 1)).join("") + "</ul></li></ul>";
+  return { html: h, maxDepth };
+}
+
+function render(a, j) {
+  let h = "";
+  const usedNotes = new Set();
+  h += "<p class='verdict " + (j.maxProviso != null ? "ok" : "no") + "'>但書可分割宗數：" + (j.maxProviso == null ? "無（僅能走本文0.25）" : j.maxProviso + " 筆") + "</p>";
+  h += "<div class='calc'>"
+     + "<div><b>A</b> 第4款：" + AMEND_LABEL + "以前共有人數（需與現共有人至少 1 人重疊）＝<b>" + j.A + "</b></div>"
+     + "<div><b>B</b> 第3款：" + AMEND_LABEL + "後繼承、分支未經非繼承移轉之繼承人數＝<b>" + j.B + "</b></div>"
+     + "<div><b>C</b> 理論最大可分割筆數 A＋B＝<b>" + j.C + "</b></div>"
+     + "<div><b>D</b> 現共有人數＝<b>" + j.D + "</b></div>"
+     + "<div><b>E</b> 可分割所有權人數（第4款原共有人＋第3款可分割繼承人）＝<b>" + j.E + "</b></div>"
+     + "<div class='calc-res'>答案＝min(C, E)＝<b>" + j.best + "</b> 筆" + (j.best < 2 ? "（不足 2 筆，等同不能依但書分割）" : "") + "</div>"
+     + "</div>";
+  const tree = renderTree(a, j, usedNotes);
+  if (tree.html) {
+    h += "<div class='tree-section'>";
+    h += "<div class='tree-head'><h3>移轉樹狀圖</h3><div class='tree-ctl no-print'>"
+       + "<button type='button' class='ghost small' data-tree='expand'>全部展開</button>"
+       + "<button type='button' class='ghost small' data-tree='collapse'>全部摺疊</button>"
+       + "<label>展開至第 <select id='treeDepth'>"
+       + Array.from({ length: tree.maxDepth }, (_, i) => "<option value='" + (i + 1) + "'" + (i + 1 === tree.maxDepth ? " selected" : "") + ">" + (i + 1) + "</option>").join("")
+       + "</select> 層</label><span class='sub'>點節點左側 ▾ 可單獨摺疊；列印依目前摺疊狀態輸出。</span></div></div>";
+    h += "<div class='legend'>"
+      + "<span><i class='sw sw-inh'></i>繼承（分支延續）</span>"
+      + "<span><i class='sw sw-same'></i>同一繼承分支內移轉（容許）</span>"
+      + "<span><i class='sw sw-trans'></i>買賣／贈與／信託等（非繼承移轉）</span>"
+      + "<span><i class='sw sw-resur'></i>地籍圖重測（同一分支）</span>"
+      + "<span><i class='box box-ok'></i>可分割</span>"
+      + "<span><i class='box box-no'></i>不可分割（附法規註解）</span>"
+      + "</div>";
+    h += "<div class='ftree' id='ftree'>" + tree.html + "</div>";
+    const used = ["n1", "n2", "n3", "n4", "n5"].filter(k => usedNotes.has(k));
+    if (used.length) {
+      h += "<div class='notes'><h4>法規註解</h4><ol>";
+      for (const k of used) h += "<li><b>" + NOTES[k].mark + " " + esc(NOTES[k].title) + "</b>：" + esc(NOTES[k].text) + "</li>";
+      h += "</ol></div>";
+    }
+    h += "</div>";
+  }
+  h += "<div class='facts'>";
+  h += "<div>地號沿革：" + esc(a.parcels.filter(p => !p.includes("部別")).join(" → ")) + "</div>";
+  h += "<div>現共有人（" + j.D + "）：" + esc(j.names || "無") + "</div>";
+  h += "<div>" + AMEND_LABEL + "以前共有人：" + esc(j.pre.map(x => x.name).join("、") || "無") + "（" + j.pre.length + " 人）</div>";
+  h += "<div>最後單獨所有：" + fmt(a.lastSole) + " " + esc(a.lastSoleReason || "") + "</div>";
+  h += "</div>";
+  h += "<h3>結論</h3>";
+  for (const r of j.results) {
+    h += "<p><b>分割成 " + r.k + " 筆：" + r.verdict + "</b></p><ul>";
+    for (const w of r.why) h += "<li>" + esc(w) + "</li>";
+    h += "</ul>";
+  }
+  h += "<h3>第4款（A＝" + j.A + "）</h3><ul>";
+  j.art4why.forEach(w => h += "<li>" + esc(w) + "</li>");
+  h += "</ul><h3>第3款（B＝" + j.B + "）</h3><ul>";
+  j.art3why.forEach(w => h += "<li>" + esc(w) + "</li>");
+  h += "</ul><h3>權利沿革</h3><table><tr><th>日期</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
+  for (const ev of a.events) {
+    h += "<tr><td>" + fmt(ev.date) + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
+  }
+  h += "</table><p class='sub'>第16條僅拘束耕地。正式准駁以謄本編定、面積及複丈為準。</p>";
+  return h;
+}
+
+function setCollapsed(li, on) {
+  li.classList.toggle("collapsed", on);
+  const b = li.querySelector(":scope > .node > .tg");
+  if (b) b.textContent = on ? "▸" : "▾";
+}
+function collapseToDepth(root, depth) {
+  root.querySelectorAll("li").forEach(li => {
+    if (li.querySelector(":scope > ul.kids")) setCollapsed(li, +li.dataset.depth >= depth);
+  });
+}
+function wireTree(out) {
+  const root = out.querySelector("#ftree");
+  if (!root) return;
+  root.addEventListener("click", ev => {
+    const b = ev.target.closest(".tg");
+    if (!b) return;
+    const li = b.closest("li");
+    setCollapsed(li, !li.classList.contains("collapsed"));
+  });
+  out.querySelectorAll("[data-tree]").forEach(b => b.onclick = () => {
+    const sel = out.querySelector("#treeDepth");
+    if (b.dataset.tree === "expand") { collapseToDepth(root, Infinity); if (sel) sel.value = sel.options[sel.options.length - 1].value; }
+    else collapseToDepth(root, 1);
+  });
+  const sel = out.querySelector("#treeDepth");
+  if (sel) sel.onchange = () => collapseToDepth(root, +sel.value);
+}
+
+// A3 landscape minus 10mm margins ≈ 400mm × 277mm. Shrink a wide tree to fit the page
+// width; a tall one is allowed to continue onto the next sheet.
+const PRINT_W_PX = 400 / 25.4 * 96;
+window.addEventListener("beforeprint", () => {
+  const t = document.getElementById("ftree");
+  if (!t) return;
+  t.style.zoom = "";
+  const w = t.scrollWidth;
+  if (w > PRINT_W_PX) t.style.zoom = String(Math.max(0.3, PRINT_W_PX / w));
+});
+window.addEventListener("afterprint", () => {
+  const t = document.getElementById("ftree");
+  if (t) t.style.zoom = "";
+});
+
+document.getElementById("run").onclick = () => {
+  const text = document.getElementById("src").value;
+  const recs = text.split(/(?=^部別[\t ])/m).map(parseRecord).filter(Boolean);
+  if (!recs.length) {
+    document.getElementById("out").textContent = "無法解析。請貼上含「部別」的異動索引全文。";
+    return;
+  }
+  const dropStar = document.getElementById("star").checked;
+  const k = document.getElementById("k").value.trim();
+  const areaS = document.getElementById("area").value.trim();
+  const a = replay(recs);
+  const j = judge(a, k ? +k : null, areaS ? parseFloat(areaS) : null, dropStar);
+  const out = document.getElementById("out");
+  out.innerHTML = render(a, j);
+  wireTree(out);
+};
+document.getElementById("clr").onclick = () => {
+  document.getElementById("src").value = "";
+  document.getElementById("out").textContent = "尚未分析。";
+};
+document.getElementById("prt").onclick = () => {
+  window.print();
+};
+document.getElementById("histBtn").onclick = () => {
+  document.getElementById("historyDialog").showModal();
+};
+document.getElementById("histClose").onclick = () => {
+  document.getElementById("historyDialog").close();
+};
+</script>
+</body>
+</html>
