@@ -36,6 +36,12 @@
   .box { display:inline-block; width:14px; height:14px; border-radius:3px; border-width:2px; border-style:solid; }
   .box-ok { background:#dcfce7; border-color:#166534; }
   .box-no { background:#fee2e2; border-color:#b91c1c; }
+  .box-co { background:#e0f2fe; border-color:#0369a1; }
+  .warn { background:#fef9c3; border:1px solid #facc15; border-radius:8px; padding:6px 12px; margin:0 0 12px; font-size:13px; }
+  .warn b { color:#a16207; }
+  .snap { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 12px; margin:0 0 12px; font-size:14px; }
+  .snap .gone-p { color:var(--muted); text-decoration:line-through; }
+  tr.undated td { background:#fef9c3; }
   .sw-same { border-color:#c2410c; border-top-style:dashed; }
   .calc { background:#fcfbf8; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:14px; }
   .calc-res { margin-top:4px; padding-top:4px; border-top:1px dashed var(--line); font-size:15px; }
@@ -84,6 +90,7 @@
   .node.st-root .meta { color:#d6d3d1; }
   .node.st-ok { background:#dcfce7; border:2.5px solid #166534; } .node.st-ok .badge { color:#166534; }
   .node.st-no { background:#fee2e2; border:2.5px solid #b91c1c; } .node.st-no .badge { color:#b91c1c; } .node.st-no .why { color:#7f1d1d; }
+  .node.st-co { background:#e0f2fe; border:2.5px solid #0369a1; } .node.st-co .badge { color:#0369a1; }
   .notes { font-size:12px; background:#fff7ed; border:1px solid #fed7aa; border-radius:8px; padding:6px 12px; margin-bottom:12px; }
   .notes h4 { margin:4px 0; font-size:13px; }
   .notes ol { list-style:none; margin:0; padding:0; }
@@ -130,7 +137,7 @@
   <div class="head-row">
     <div>
       <h1>耕地分割分析</h1>
-      <p class="sub">直接貼上異動索引全文。內網離線可用。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
+      <p class="sub">直接貼上異動索引全文。內網離線可用。基準日 89.1.4：買賣、贈與等法律行為看登記日期（民法758）；繼承、拍賣、徵收、判決等看原因發生日期（民法759）。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
     </div>
     <button type="button" class="ghost small" id="histBtn">版本歷程</button>
   </div>
@@ -140,7 +147,7 @@
     <label for="src">異動索引內容</label>
     <textarea id="src" placeholder="在此貼上異動索引（含地籍圖重測前後均可）…"></textarea>
     <div class="row">
-      <label>預計宗數 <input id="k" type="number" min="1" placeholder="可空白"></label>
+      <label>預計宗數 <input id="k" type="number" min="1" step="1" placeholder="可空白（至少 1）"></label>
       <label>總面積公頃 <input id="area" type="text" placeholder="可空白"></label>
       <label><input id="star" type="checkbox" checked> 剔除 * 統編</label>
     </div>
@@ -161,6 +168,23 @@
   </div>
   <div class="hist-body">
     <div class="hist-timeline">
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.11</span><div class="hist-date">2026-12-01</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>基準日改為 89.1.4、修正施行前共有快照鎖定、答案改與現共有人數取小</h3>
+          <ul>
+            <li class="fix">基準日由 89.1.28 更正為 89 年 1 月 4 日（含當日為修正施行前）。買賣、贈與、交換、遺贈、信託等依法律行為取得者看「登記日期」（民法第758條，契約早於基準日但登記在後仍算施行後）；繼承、拍賣、強制執行、徵收、判決等非依法律行為取得者看「原因發生日期」（民法第759條，例如繼承以死亡日為準），缺原因發生日期時才用登記日期。</li>
+            <li class="fix">第4款：89.1.4 以前最後的共有狀態做成「修正施行前共有快照」並鎖定；只要快照中有 1 人仍為現共有人，不論其後沿革如何，A＝快照人數（法務部110.4.8法律字第11003504580號函、內政部106.9.20台內地字第1060435414號函）。</li>
+            <li class="fix">答案由 min(A＋B, 可分割所有權人數) 改回 min(A＋B, 現共有人數)（第16條第2項）。89.1.4 後非因繼承取得的非原共有人改標藍色「第4款共有存續」，計入人數但不增加宗數。</li>
+            <li class="fix">第4款原共有人若其後又於 89.1.4 後繼承，已計入 A 者不再重複計入 B。</li>
+            <li class="feat">沒有登記日期的記錄一律視為修正施行前，並在報告上方以黃色區塊列出、權利沿革表中標示，方便除錯；原因發生日在前但登記在施行後異動之後者也會提醒。</li>
+            <li class="fix">排序改為自然排序（登記次序 9 排在 10 之前、收件字號位數不同也能正確排），同日同字號再依刪除→修改→新增、貼上順序排。</li>
+            <li class="fix">預計宗數須為 1 以上的整數；「清除」會一併清掉預計宗數、面積並恢復「剔除 * 統編」。</li>
+          </ul>
+        </div>
+      </div>
 
       <div class="hist-entry">
         <div class="hist-when"><span class="hist-ver">v0.10</span><div class="hist-date">2026-10-12</div></div>
@@ -277,10 +301,12 @@
   </div>
 </dialog>
 <script>
-// 89.1.28 is the cut-off the analysis uses for both provisions: owners holding on or
-// before it are the 第4款 "pre-amendment co-owners"; inheritance after it is 第3款.
-const AMEND = new Date(2000, 0, 28);
-const AMEND_LABEL = "89.1.28";
+// 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
+// before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
+// 第3款. Which date counts depends on how the right was acquired (see acqDate).
+// Records with no 登記日期 are treated as pre-amendment and listed for checking.
+const AMEND = new Date(2000, 0, 4);
+const AMEND_LABEL = "89.1.4";
 const INHERIT = new Set(["繼承", "分割繼承", "遺贈", "遺囑繼承"]);
 const SKIP = new Set(["住址變更","更正","查封","塗銷查封","書狀換給","書狀補給","註記","塗銷註記","使用編定","逕為分割","設定","清償","禁止處分","塗銷禁止處分","遺囑執行人登記","統一編號更正","分區調整"]);
 const ROC = /(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/;
@@ -288,19 +314,20 @@ const ROC = /(\d{2,3})\s*年\s*(\d{1,2})\s*月\s*(\d{1,2})\s*日/;
 // 法規註解: fixed numbering so the same mark means the same thing on screen and paper.
 const NOTES = {
   n1: { mark: "①", title: "非" + AMEND_LABEL + "前原共有人（或原共有人均已非現共有人），亦非其後繼承取得",
-        text: "農業發展條例第16條第1項第4款：「本條例中華民國八十九年一月四日修正施行前之共有耕地，得分割為單獨所有。」同條第2項：分割後之宗數，不得超過共有人人數。內政部106年9月20日台內地字第1060435414號函：89年修正前共有，修正後分別因繼承、拍賣、贈與及信託等原因移轉，均已非原共有人，應不得依第16條第1項第4款分割。本所有權人亦非" + AMEND_LABEL + "後繼承取得，無第3款適用。" },
+        text: "農業發展條例第16條第1項第4款：「本條例中華民國八十九年一月四日修正施行前之共有耕地，得分割為單獨所有。」同條第2項：分割後之宗數，不得超過共有人人數。內政部106年9月20日台內地字第1060435414號函：89年修正前共有、修正後因繼承、拍賣、贈與及信託等原因移轉，申請分割時共有人均已非修正前原共有人，共有關係已變動，不得依第4款分割；非因繼承介入成立之共有關係，亦無第3款之適用。法務部110年4月8日法律字第11003504580號函：民法第823條第1項所稱「法令」包括農發條例第16條第1項耕地限制分割規定，現共有人均已非修正前之原共有人者，不得以第4款辦理共有物分割登記。本所有權人亦非" + AMEND_LABEL + "後繼承取得，無第3款適用。" },
   n2: { mark: "②", title: "第3款繼承分支已有非繼承移轉",
         text: "農業發展條例第16條第1項第3款：「本條例中華民國八十九年一月四日修正施行後所繼承之耕地，得分割為單獨所有。」內政部91年8月15日台內地字第0910010422號函：未依第16條第1項第3款申請分割共有耕地為單獨所有，而將繼受持分移轉他人，不得再適用該條項第3款規定辦理分割。同一被繼承人之繼承分支中任一人將持分以買賣、贈與、信託等非繼承原因移轉予該分支以外之人，整個分支均不得單獨分割。" },
   n3: { mark: "③", title: "受讓繼承分支以外之持分",
         text: "耕地分割執行要點第10點僅容許「繼承人辦理繼承登記後，將繼受持分移轉予（同一分支之）繼承人」仍依第16條第1項第3款分割（內政部106年7月31日台內地字第1060428385號函）。本所有權人於" + AMEND_LABEL + "後以非繼承原因受讓該分支以外之持分，地籍資料不區分持分來源，從嚴認定不得單獨依第3款分割。" },
   n4: { mark: "④", title: "同一繼承分支內之持分移轉（容許）",
-        text: "耕地分割執行要點第10點：繼承人辦理繼承登記後，將繼受持分移轉予繼承人者，得依本條例第十六條第一項第三款規定辦理分割（內政部106年7月31日台內地字第1060428385號函）。同一被繼承人之繼承人間移轉持分，不影響該分支之第3款適用。" },
-  n5: { mark: "⑤", title: AMEND_LABEL + "後以非繼承原因取得之非原共有人",
-        text: "本所有權人非" + AMEND_LABEL + "以前之共有人，係其後以買賣、拍賣、贈與、信託等非繼承原因取得持分，亦非" + AMEND_LABEL + "後繼承取得。內政部106年9月20日台內地字第1060435414號函：修正後因拍賣、贈與及信託等原因移轉，已非原共有人；耕地分割執行要點第11點：分割後之宗數不得超過修正前共有人數。本所有權人不得單獨分得一宗，應與其他共有人維持共有，不計入可分割所有權人數。" }
+        text: "耕地分割執行要點第10點：繼承人辦理繼承登記後，將繼受持分移轉予繼承人者，得依本條例第十六條第一項第三款規定辦理分割（內政部106年7月31日台內地字第1060428385號函）。同一被繼承人之繼承人間移轉持分，不影響該分支之第3款適用。（另參內政部103年2月27日台內地字第1030087119號函曾採較嚴格見解，認繼承人間買賣、贈與、交換所成立之共有關係非源自繼承，無第3款適用；本工具依上開執行要點第10點認定，正式准駁請以最新規定為準。）" },
+  n5: { mark: "⑤", title: AMEND_LABEL + "後非因繼承取得之非原共有人（第4款共有存續）",
+        text: "本所有權人非" + AMEND_LABEL + "修正施行前之共有人，亦非其後繼承取得（或所屬繼承分支已不得依第3款分割）。惟修正施行前共有人仍有人為現共有人，依內政部106年9月20日台內地字第1060435414號函及法務部110年4月8日法律字第11003504580號函之反面解釋，共有關係未全部變動，仍得依第4款分割；分割後宗數以修正施行前共有人數（A）為上限，且依第16條第2項不得超過現共有人人數。本所有權人計入現共有人數，但不增加宗數上限。" }
 };
 
+const ROC_ALT = /(\d{2,3})[\/.\-](\d{1,2})[\/.\-](\d{1,2})/;
 function rocToDate(t) {
-  const m = String(t || "").match(ROC);
+  const m = String(t || "").match(ROC) || String(t || "").match(ROC_ALT);
   if (!m) return null;
   let y = +m[1], mo = +m[2], d = +m[3];
   if (y < 1911) y += 1911;
@@ -317,7 +344,12 @@ function grab(block, label) {
     return m ? m[1].trim() : "";
   }
   if (label === "登記日期") {
-    const m = block.match(/登記日期\s*(.*?)(?=登記原因|$)/);
+    // rest of the line; rocToDate takes the first date on it
+    const m = block.match(/登記日期[ \t:：]*([^\r\n]*)/);
+    return m ? m[1].trim() : "";
+  }
+  if (label === "原因發生日期") {
+    const m = block.match(/原因發生日(?:期)?[ \t:：]*([^\r\n]*)/);
     return m ? m[1].trim() : "";
   }
   if (label === "收件字號") {
@@ -336,12 +368,31 @@ function parseRecord(block) {
     parcel: grab(block, "地建號"),
     seq: grab(block, "登記次序"),
     date: rocToDate(grab(block, "登記日期")),
+    causeDate: rocToDate(grab(block, "原因發生日期")),
     reason: grab(block, "登記原因"),
     idno: grab(block, "權利人統一編號"),
     name: grab(block, "權利人"),
     receipt: grab(block, "收件字號")
   };
 }
+// 民法第759條: rights acquired other than by juristic act (繼承, 法院拍賣, 強制執行,
+// 徵收, 判決…) vest before registration, so the 原因發生日期 decides. 民法第758條:
+// rights acquired by juristic act (買賣, 贈與, 交換, 遺贈, 信託…) only vest on
+// registration, so the 登記日期 decides even if the contract was signed earlier.
+const NON_JURISTIC = new Set(["繼承", "分割繼承", "遺囑繼承", "拍賣", "法院拍賣", "強制執行", "徵收", "判決繼承"]);
+function isNonJuristic(reason) {
+  const t = String(reason || "");
+  return NON_JURISTIC.has(t) || /判決|拍賣|徵收|強制執行/.test(t);
+}
+// the date that decides pre/post amendment; null (= pre-amendment, flagged) when the
+// relevant date is missing. A non-juristic record without 原因發生日期 falls back to
+// 登記日期.
+function acqDate(r) {
+  return isNonJuristic(r.reason) ? (r.causeDate || r.date || null) : (r.date || null);
+}
+function effDate(r) { return r.date || r.causeDate || null; }
+// natural ordering so "9" < "10" and 收件字號 numbers of different widths sort right
+const natCmp = (x, y) => String(x || "").localeCompare(String(y || ""), "zh-Hant", { numeric: true });
 function isStar(id) { return String(id || "").startsWith("*"); }
 // a person's 統編 gains a leading * once they die, so compare identities without it
 function normKey(k) { return String(k || "").replace(/^\*/, ""); }
@@ -357,20 +408,31 @@ function replay(recs) {
     created: null, createdReason: "",
     events: [], current: [], amend: [], lastSole: null, lastSoleReason: "",
     originDate: null, originReason: "", lineage: [],
+    // records with no 登記日期 (treated as pre-amendment), shown for checking
+    undated: recs.filter(r => !r.date && (r.bu.includes("所有權") || r.bu.includes("標示"))),
+    amendAt: null,       // date of the last batch folded into the pre-amendment snapshot
+    orderWarn: [],       // pre-amendment batches registered after a post-amendment one
+
     // 第3款 inheritance branches: one per post-cut-off inheritance event (one decedent's
     // estate). A branch is tainted once any member transfers share outside it.
     groups: new Map()
   };
   for (const r of mark) {
     if (r.reason === "分割" && r.action === "新增") {
-      a.created = r.date; a.createdReason = "分割";
+      a.created = effDate(r); a.createdReason = "分割";
     }
   }
-  const sorted = [...own].sort((x,y) => {
-    const dx = x.date ? x.date.getTime() : 0, dy = y.date ? y.date.getTime() : 0;
-    if (dx !== dy) return dx - dy;
-    return (x.receipt||"").localeCompare(y.receipt||"") || (x.seq||"").localeCompare(y.seq||"") || (x.action||"").localeCompare(y.action||"");
-  });
+  // registry order: 登記日期 (or 原因發生日期 when 登記日期 is missing; records with
+  // neither go first, as pre-amendment), then 收件字號, 登記次序 numerically, then
+  // 刪除→修改→新增, then the order they were pasted in.
+  const actRank = { "刪除": 0, "修改": 1, "新增": 2, "X": 2 };
+  const sortKey = (r) => { const d = r.date || r.causeDate; return d ? d.getTime() : -Infinity; };
+  const sorted = own.map((r, i) => ({ r, i })).sort((x, y) => {
+    const dx = sortKey(x.r), dy = sortKey(y.r);
+    if (dx !== dy) return dx < dy ? -1 : 1;
+    return natCmp(x.r.receipt, y.r.receipt) || natCmp(x.r.seq, y.r.seq)
+      || ((actRank[x.r.action] ?? 9) - (actRank[y.r.action] ?? 9)) || (x.i - y.i);
+  }).map(o => o.r);
   const batches = [];
   let cur = [];
   const pushIf = (r) => {
@@ -382,7 +444,7 @@ function replay(recs) {
   for (const r of sorted) {
     if (!pushIf(r)) continue;
     if (!cur.length) { cur = [r]; continue; }
-    const same = cur[0].date && r.date && cur[0].date.getTime() === r.date.getTime()
+    const same = sortKey(cur[0]) === sortKey(r)
       && cur[0].receipt === r.receipt && cur[0].reason === r.reason;
     if (same) cur.push(r); else { batches.push(cur); cur = [r]; }
   }
@@ -391,13 +453,18 @@ function replay(recs) {
   const owners = new Map();
   const order = { "刪除": 0, "修改": 1, "新增": 2, "X": 2 };
   let gSeq = 0;
-  let originR = null, originD = null;
+  let originR = null, originD = null, sawPost = false;
   for (const batch of batches) {
     const reason = batch[0].reason;
-    const date = batch[0].date;
+    // effective date of the batch (民法758/759, see acqDate). A missing date counts
+    // as pre-amendment (on or before 89.1.4).
+    const date = batch.map(acqDate).find(d => d) || null;
+    const regDate = batch[0].date || null;
     const isResurvey = reason === "地籍圖重測";
     const isInherit = INHERIT.has(reason);
-    const isPreAmend = date && date <= AMEND;
+    const isPreAmend = !date || date <= AMEND;
+    if (!isPreAmend) sawPost = true;
+    else if (sawPost) a.orderWarn.push({ date, regDate, reason, receipt: batch[0].receipt });
     const isTransfer = !isResurvey && !isInherit;
     const preSize = owners.size;
     const dels = batch.filter(r => r.action === "刪除");
@@ -499,12 +566,14 @@ function replay(recs) {
       originR = null; originD = null;
     }
     a.events.push({
-      date, reason, n: owners.size,
+      date, regDate, pre: isPreAmend, undated: !regDate, reason, n: owners.size,
       names: [...owners.values()].map(o => o.name),
       changed: batch.map(x => x.name).filter(Boolean).join("、"),
       section: batch[0].section, parcel: batch[0].parcel
     });
-    if (isPreAmend) a.amend = [...owners.values()].map(o => ({...o}));
+    // 修正施行前共有快照: the owners as they stood after the last pre-amendment batch.
+    // It is locked from here on; later changes don't alter it.
+    if (isPreAmend) { a.amend = [...owners.values()].map(o => ({...o})); a.amendAt = date; }
     if (owners.size === 1 && !isResurvey) {
       a.lastSole = date;
       a.lastSoleReason = reason;
@@ -555,8 +624,9 @@ function judge(a, kWant, area, dropStar) {
   const terminatedAfter = a.events.some(ev => ev.date && ev.date > AMEND && ev.n <= 1 && ev.reason !== "地籍圖重測");
   const createdAfter = a.created && a.created > AMEND && a.createdReason === "分割";
 
-  // Step 1 — 第4款: A = number of co-owners on the cut-off date, provided at least one
-  // of them is still a current co-owner.
+  // Step 1 — 第4款: A = number of co-owners in the locked pre-amendment snapshot,
+  // provided at least one of them is still a current co-owner, however the holding
+  // has changed since.
   let A = 0;
   const art4why = [];
   if (pre.length < 2) {
@@ -569,33 +639,40 @@ function judge(a, kWant, area, dropStar) {
     art4why.push(AMEND_LABEL + "以前共有人（" + pre.map(x => x.name).join("、") + "，共 " + pre.length + " 人）均已非現共有人，依內政部106.9.20台內地字第1060435414號函不得依第4款分割，A＝0。" + NOTES.n1.mark);
   } else {
     A = pre.length;
-    art4why.push(AMEND_LABEL + "以前共有人：" + pre.map(x => x.name).join("、") + "（共 " + pre.length + " 人）。");
-    art4why.push("與現共有人重疊：" + overlap.map(x => x.name).join("、") + "（" + overlap.length + " 人，至少 1 人即可）→ A＝" + pre.length + "。");
+    art4why.push("修正施行前共有快照（" + fmt(a.amendAt) + " 止，鎖定）：" + pre.map(x => x.name).join("、") + "（共 " + pre.length + " 人）。");
+    art4why.push("仍為現共有人：" + overlap.map(x => x.name).join("、") + "（" + overlap.length + " 人，至少 1 人即可）→ 依第4款得分割，A＝" + pre.length + "（不論其後沿革如何變動）。");
   }
 
   // Step 2 — 第3款: B = current owners holding through an untainted post-cut-off
   // inheritance branch.
+  // Owners who don't add a parcel are red 不可分割 when 第4款 doesn't apply; when it
+  // does they stay in the co-ownership (blue 第4款共有存續) and count toward D only.
   const status = new Map(); // normKey -> {cls, label, note, detail, basis}
   const heirsOK = [], heirsNo = [];
+  const decedentsOf = (g) => g.decedents.map(d => d.name).join("、") || "？";
   for (const o of cur) {
     const k = normKey(o.idno || o.name);
     const ih = inheritStatus(o, a.groups);
-    if (ih.ok) heirsOK.push(o);
-    else if (ih.kind !== "none") heirsNo.push({ o, ih });
+    const isOrig = A > 0 && overlapKeys.has(k);
+    // a 第4款 original co-owner already takes one parcel under A; don't count them again in B
+    if (ih.ok && !isOrig) heirsOK.push(o);
     let st;
-    if (A > 0 && overlapKeys.has(k)) {
+    if (isOrig) {
       st = { cls: "ok", label: "可分割・第4款原共有人", basis: "4" };
     } else if (ih.ok) {
       st = { cls: "ok", label: "可分割・第3款繼承", basis: "3",
-             detail: "繼承自 " + (ih.group.decedents.map(d => d.name).join("、") || "？") + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）" };
-    } else if (ih.kind === "taint") {
+             detail: "繼承自 " + decedentsOf(ih.group) + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）" };
+    } else if (ih.kind === "taint" || ih.kind === "self") {
       const t = ih.group.tainted;
-      st = { cls: "no", label: "不可分割", note: "n2",
-             detail: "所屬分支（被繼承人 " + (ih.group.decedents.map(d => d.name).join("、") || "？") + "）於 " + fmt(t.date) + " 由 " + t.from + " 以「" + t.reason + "」移轉予 " + t.to.join("、") };
-    } else if (ih.kind === "self") {
-      st = { cls: "no", label: "不可分割", note: "n3", detail: "受讓繼承分支以外之持分" };
+      const note = ih.kind === "taint" ? "n2" : "n3";
+      const detail = ih.kind === "taint"
+        ? "所屬繼承分支（被繼承人 " + decedentsOf(ih.group) + "）於 " + fmt(t.date) + " 由 " + t.from + " 以「" + t.reason + "」移轉予分支以外之 " + t.to.join("、") + "，整個分支不計入 B"
+        : "受讓繼承分支以外之持分，不計入 B";
+      heirsNo.push({ o, note, detail });
+      st = A > 0 ? { cls: "co", label: "第4款共有存續（第3款不計）", note, detail }
+                 : { cls: "no", label: "不可分割", note, detail };
     } else if (A > 0) {
-      st = { cls: "no", label: "不可分割", note: "n5", detail: "非原共有人，" + AMEND_LABEL + "後以非繼承原因取得" };
+      st = { cls: "co", label: "第4款共有存續", note: "n5", detail: "非原共有人，計入現共有人數，不增加宗數上限" };
     } else {
       st = { cls: "no", label: "不可分割", note: "n1",
              detail: pre.length >= 2 ? "非" + AMEND_LABEL + "前共有人，亦非其後繼承" : "非" + AMEND_LABEL + "後繼承取得" };
@@ -607,18 +684,14 @@ function judge(a, kWant, area, dropStar) {
   if (!a.groups.size) {
     art3why.push(AMEND_LABEL + "後無繼承取得之持分，B＝0。");
   } else {
-    art3why.push("仍可單獨分割之繼承人：" + (heirsOK.map(o => o.name).join("、") || "無") + " → B＝" + B + "。");
-    for (const { o, ih } of heirsNo) {
-      art3why.push(o.name + "：" + status.get(normKey(o.idno || o.name)).detail + "，不得單獨分割。" + NOTES[ih.kind === "taint" ? "n2" : "n3"].mark);
-    }
+    art3why.push("仍可單獨分割之繼承人（第4款原共有人已計入 A 者不重複計算）：" + (heirsOK.map(o => o.name).join("、") || "無") + " → B＝" + B + "。");
+    for (const { o, note, detail } of heirsNo) art3why.push(o.name + "：" + detail + "。" + NOTES[note].mark);
   }
 
-  // Step 3 — C = A + B, answer = min(C, E), where E counts only the current owners
-  // judged 可分割 (an owner who can't take a parcel alone doesn't add one).
-  // A split into one parcel is no split.
+  // Step 3 — C = A + B, answer = min(C, D): 第16條第2項 caps the parcels at the
+  // number of current co-owners. A split into one parcel is no split.
   const C = A + B;
-  const E = [...status.values()].filter(st => st.cls === "ok").length;
-  const best = D >= 2 ? Math.min(C, E) : 0;
+  const best = D >= 2 ? Math.min(C, D) : 0;
   const maxProviso = best >= 2 ? best : null;
 
   const ks = kWant ? [kWant] : [...new Set([maxProviso, D, D + 1].filter(x => x != null && x >= 1))].sort((x, y) => x - y);
@@ -627,7 +700,7 @@ function judge(a, kWant, area, dropStar) {
     const okP = maxProviso != null && k <= maxProviso;
     if (maxProviso != null) {
       why.push(okP
-        ? "但書：宗數 " + k + " ≦ 上限 " + maxProviso + "（A＋B＝" + C + "，可分割所有權人數 E＝" + E + "，取小）。"
+        ? "但書：宗數 " + k + " ≦ 上限 " + maxProviso + "（A＋B＝" + C + "，現共有人數 D＝" + D + "，取小）。"
         : "但書：宗數 " + k + " 超過上限 " + maxProviso + "。");
     } else why.push("第3、4款可分割宗數不足 2 筆，不能依但書分割。");
     let okT = null;
@@ -642,7 +715,7 @@ function judge(a, kWant, area, dropStar) {
     return { k, verdict, why, okP };
   });
 
-  return { A, B, C, D, E, best, maxProviso, pre, preKeys, overlap, status, art4why, art3why, results,
+  return { A, B, C, D, best, dropStar, maxProviso, pre, preKeys, overlap, status, art4why, art3why, results,
            names: cur.map(o => o.name + " " + (o.idno || "")).join("、") };
 }
 
@@ -813,17 +886,37 @@ function renderTree(a, j, usedNotes) {
   return { html: h, maxDepth };
 }
 
+function dropStarNote(j) { return j.dropStar ? "；* 統編已剔除" : ""; }
 function render(a, j) {
   let h = "";
   const usedNotes = new Set();
   h += "<p class='verdict " + (j.maxProviso != null ? "ok" : "no") + "'>但書可分割宗數：" + (j.maxProviso == null ? "無（僅能走本文0.25）" : j.maxProviso + " 筆") + "</p>";
+  if (a.undated.length) {
+    h += "<div class='warn'><b>⚠ 下列 " + a.undated.length + " 筆記錄沒有登記日期</b>，已一律視為 " + AMEND_LABEL + " 修正施行前（繼承等非法律行為有原因發生日期者以其判定），請核對原始資料：<ul>";
+    for (const r of a.undated) {
+      h += "<li>" + esc([r.bu, r.action, r.reason, r.name, r.idno, r.receipt ? "收件字號 " + r.receipt : "", r.seq ? "次序 " + r.seq : "",
+                         r.causeDate ? "原因發生 " + fmt(r.causeDate) : "無原因發生日期"].filter(Boolean).join("｜")) + "</li>";
+    }
+    h += "</ul></div>";
+  }
+  if (a.orderWarn.length) {
+    h += "<div class='warn'><b>⚠ 原因發生日在基準日以前、但登記在施行後異動之後</b>：快照可能已含其間的施行後異動，請人工核對：<ul>";
+    for (const w of a.orderWarn) h += "<li>" + esc("原因發生 " + fmt(w.date) + "／登記 " + fmt(w.regDate) + " " + w.reason + (w.receipt ? " " + w.receipt : "")) + "</li>";
+    h += "</ul></div>";
+  }
+  h += "<div class='snap'><b>修正施行前共有快照（" + AMEND_LABEL + "，鎖定）</b>："
+     + (j.pre.length
+        ? j.pre.map(o => j.overlap.some(x => normKey(x.idno || x.name) === normKey(o.idno || o.name))
+              ? "<b>" + esc(o.name) + "</b>" : "<span class='gone-p'>" + esc(o.name) + "</span>").join("、")
+          + "（共 " + j.pre.length + " 人，最後異動 " + fmt(a.amendAt) + "；粗體＝仍為現共有人" + (dropStarNote(j)) + "）"
+        : "無（" + AMEND_LABEL + "以前無共有人資料）")
+     + "</div>";
   h += "<div class='calc'>"
-     + "<div><b>A</b> 第4款：" + AMEND_LABEL + "以前共有人數（需與現共有人至少 1 人重疊）＝<b>" + j.A + "</b></div>"
-     + "<div><b>B</b> 第3款：" + AMEND_LABEL + "後繼承、分支未經非繼承移轉之繼承人數＝<b>" + j.B + "</b></div>"
+     + "<div><b>A</b> 第4款：修正施行前共有快照人數（其中至少 1 人仍為現共有人即全數計入）＝<b>" + j.A + "</b></div>"
+     + "<div><b>B</b> 第3款：" + AMEND_LABEL + "後繼承、分支未移轉予分支以外之人之繼承人數＝<b>" + j.B + "</b></div>"
      + "<div><b>C</b> 理論最大可分割筆數 A＋B＝<b>" + j.C + "</b></div>"
-     + "<div><b>D</b> 現共有人數＝<b>" + j.D + "</b></div>"
-     + "<div><b>E</b> 可分割所有權人數（第4款原共有人＋第3款可分割繼承人）＝<b>" + j.E + "</b></div>"
-     + "<div class='calc-res'>答案＝min(C, E)＝<b>" + j.best + "</b> 筆" + (j.best < 2 ? "（不足 2 筆，等同不能依但書分割）" : "") + "</div>"
+     + "<div><b>D</b> 現共有人數（第16條第2項上限）＝<b>" + j.D + "</b></div>"
+     + "<div class='calc-res'>答案＝min(C, D)＝<b>" + j.best + "</b> 筆" + (j.best < 2 ? "（不足 2 筆，等同不能依但書分割）" : "") + "</div>"
      + "</div>";
   const tree = renderTree(a, j, usedNotes);
   if (tree.html) {
@@ -840,6 +933,7 @@ function render(a, j) {
       + "<span><i class='sw sw-trans'></i>買賣／贈與／信託等（非繼承移轉）</span>"
       + "<span><i class='sw sw-resur'></i>地籍圖重測（同一分支）</span>"
       + "<span><i class='box box-ok'></i>可分割</span>"
+      + "<span><i class='box box-co'></i>第4款共有存續（計入人數、不增加宗數）</span>"
       + "<span><i class='box box-no'></i>不可分割（附法規註解）</span>"
       + "</div>";
     h += "<div class='ftree' id='ftree'>" + tree.html + "</div>";
@@ -867,9 +961,9 @@ function render(a, j) {
   j.art4why.forEach(w => h += "<li>" + esc(w) + "</li>");
   h += "</ul><h3>第3款（B＝" + j.B + "）</h3><ul>";
   j.art3why.forEach(w => h += "<li>" + esc(w) + "</li>");
-  h += "</ul><h3>權利沿革</h3><table><tr><th>日期</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
+  h += "</ul><h3>權利沿革</h3><table><tr><th>登記日期</th><th>判定日期</th><th>施行前後</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
   for (const ev of a.events) {
-    h += "<tr><td>" + fmt(ev.date) + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
+    h += "<tr" + (ev.undated ? " class='undated'" : "") + "><td>" + (ev.undated ? "<b>無日期</b>" : fmt(ev.regDate)) + "</td><td>" + fmt(ev.date) + "</td><td>" + (ev.pre ? "前" : "後") + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
   }
   h += "</table><p class='sub'>第16條僅拘束耕地。正式准駁以謄本編定、面積及複丈為準。</p>";
   return h;
@@ -927,6 +1021,10 @@ document.getElementById("run").onclick = () => {
   }
   const dropStar = document.getElementById("star").checked;
   const k = document.getElementById("k").value.trim();
+  if (k && !(/^\d+$/.test(k) && +k >= 1)) {
+    document.getElementById("out").textContent = "預計宗數須為 1 以上的整數（或留空）。";
+    return;
+  }
   const areaS = document.getElementById("area").value.trim();
   const a = replay(recs);
   const j = judge(a, k ? +k : null, areaS ? parseFloat(areaS) : null, dropStar);
@@ -934,8 +1032,17 @@ document.getElementById("run").onclick = () => {
   out.innerHTML = render(a, j);
   wireTree(out);
 };
+document.getElementById("k").addEventListener("input", (ev) => {
+  const v = ev.target.value;
+  if (v !== "" && (+v < 1 || !Number.isInteger(+v))) ev.target.setCustomValidity("至少為 1 的整數");
+  else ev.target.setCustomValidity("");
+});
 document.getElementById("clr").onclick = () => {
   document.getElementById("src").value = "";
+  document.getElementById("k").value = "";
+  document.getElementById("k").setCustomValidity("");
+  document.getElementById("area").value = "";
+  document.getElementById("star").checked = true;
   document.getElementById("out").textContent = "尚未分析。";
 };
 document.getElementById("prt").onclick = () => {
