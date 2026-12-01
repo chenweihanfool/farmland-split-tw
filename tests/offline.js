@@ -104,6 +104,17 @@ const CASES = [
   await pg.fill('#src', CASES[0].recs.join('\n').replace(/^/gm, '  '));
   await pg.click('#run');
   check('每行前有空白也能解析', await pg.evaluate(() => { const e = document.querySelector('[data-kpi="best"]'); return e && e.textContent === '3'; }));
+  // 地籍圖重測：同一人前後接續，不可出現兩個同名節點
+  const rs = (d, r, rc, act, n, id, sec) => rec(d, r, rc, act, n, id).replace('段小段 測試段', '段小段 ' + sec);
+  await pg.fill('#src', [
+    rs('056年01月30日', '買賣', '056測1', '新增', '甲', 'T1', '舊段'), rs('056年01月30日', '買賣', '056測1', '新增', '乙', 'T2', '舊段'),
+    rs('095年05月01日', '地籍圖重測', '095測9', '刪除', '甲', 'T1', '舊段'), rs('095年05月01日', '地籍圖重測', '095測9', '刪除', '乙', 'T2', '舊段'),
+    rs('095年05月01日', '地籍圖重測', '095測9', '新增', '甲', 'T1', '新段'), rs('095年05月01日', '地籍圖重測', '095測9', '新增', '乙', 'T2', '新段'),
+    rs('100年01月31日', '分割繼承', '100測5', '刪除', '甲', '*T1', '新段'), rs('100年01月31日', '分割繼承', '100測5', '新增', '甲子', 'T3', '新段')].join('\n'));
+  await pg.click('#run');
+  const tr = await pg.evaluate(() => ({ nm: [...document.querySelectorAll('#ftree .node .nm')].map(e => e.textContent.replace(/[①-⑥]/g, '')),
+    root: document.querySelector('.node.st-root .nm').textContent }));
+  check('地籍圖重測後同一人不重複、不斷尾 ' + JSON.stringify(tr), tr.nm.filter(n => n === '甲').length === 1 && tr.nm.filter(n => n === '乙').length === 1 && /新段/.test(tr.root));
   check('分頁小圖示（內嵌，不需連網）', await pg.evaluate(() => /^data:image\/svg\+xml,/.test(document.querySelector('link[rel=icon]').href)));
   await pg.fill('#src', CASES[0].recs.join('\n'));
   await pg.fill('#area', 'abc'); await pg.click('#run');

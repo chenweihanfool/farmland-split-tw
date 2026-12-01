@@ -244,6 +244,18 @@
     <div class="hist-timeline">
 
       <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v1.0.1</span><div class="hist-date">2026-12-01</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>修正樹狀圖同一人斷成兩條</h3>
+          <ul>
+            <li class="fix">地籍圖重測時同一人「刪除」後「新增」，樹狀圖會把他原本的節點結束，之後被繼承時另開一個沒有來源的「起登 —」節點，同一人出現兩次、兩條都斷尾。改為重測前後接續同一節點；給出持分的人若找不到開著的節點，也接續他最後一個節點。</li>
+            <li class="fix">樹狀圖根節點的段名與地號一律取最新一筆（原本可能是重測前段名配重測後地號）。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
         <div class="hist-when"><span class="hist-ver">v1.0.0</span><div class="hist-date">2026-12-01</div></div>
         <div class="hist-rail"><div class="hist-dot"></div></div>
         <div class="hist-card">
@@ -405,7 +417,7 @@
 </dialog>
 <script>
 // 版本號只寫這裡；版本歷程最上面一筆必須同號（tests/offline.js 會檢查）
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.0.1";
 document.getElementById("appVer").textContent = "v" + APP_VERSION;
 // 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
 // before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
@@ -679,8 +691,8 @@ function replay(recs) {
       a.lastSole = date;
       a.lastSoleReason = reason;
     }
-    if (!a.section && batch[0].section) a.section = batch[0].section;
-    if (batch[0].parcel && batch[0].parcel !== "部別") a.parcel = batch[0].parcel;
+    // keep 段名 and 地號 from the same, latest record (after 地籍圖重測 both may change)
+    if (batch[0].parcel && batch[0].parcel !== "部別") { a.parcel = batch[0].parcel; if (batch[0].section) a.section = batch[0].section; }
   }
   a.current = [...owners.values()];
   a.originReason = originR || "";
@@ -846,14 +858,20 @@ function buildTree(a) {
   const nodes = new Map(); // nodeId -> node
   const openId = new Map(); // key -> currently-open nodeId for that key, if any
   const occurrence = new Map(); // key -> how many nodes created for that key so far
-  function ensureOpen(key, name, idno) {
+  const lastId = new Map(); // key -> the most recent node for that key
+  // reopen: the person must still hold their earlier share here (they are giving it
+  // away, or appear with no source), so continue their last node instead of starting
+  // a sourceless duplicate.
+  function ensureOpen(key, name, idno, reopen) {
     let id = openId.get(key);
+    if (!id && reopen && lastId.has(key)) { id = lastId.get(key); openId.set(key, id); }
     if (!id) {
       const c = (occurrence.get(key) || 0) + 1;
       occurrence.set(key, c);
       id = key + "#" + c;
       nodes.set(id, { id, key, name, idno, parents: [], children: [], firstDate: null, firstReason: "", lastDate: null, lastReason: "", current: false, owner: null });
       openId.set(key, id);
+      lastId.set(key, id);
     }
     return nodes.get(id);
   }
@@ -877,10 +895,10 @@ function buildTree(a) {
     }
     for (const p of pairs) {
       if (p.from && p.from.key === p.to.key) continue;
-      const toNode = ensureOpen(p.to.key, p.to.name, p.to.idno);
+      const toNode = ensureOpen(p.to.key, p.to.name, p.to.idno, !p.from);
       if (toNode.firstDate == null) { toNode.firstDate = edge.date; toNode.firstReason = edge.reason; }
       if (p.from) {
-        const fromNode = ensureOpen(p.from.key, p.from.name, p.from.idno);
+        const fromNode = ensureOpen(p.from.key, p.from.name, p.from.idno, true);
         fromNode.lastDate = edge.date; fromNode.lastReason = edge.reason;
         const e = { reason: edge.reason, date: edge.date, ambiguous: p.ambiguous, sameLevel: edge.sameLevel };
         if (!toNode.parents.some(x => x.id === fromNode.id)) toNode.parents.push({ id: fromNode.id, ...e });
@@ -890,10 +908,12 @@ function buildTree(a) {
     // the "from" side's share is now fully gone (unless it was a partial transfer);
     // a later re-acquisition under the same key is a distinct holding and must open a
     // fresh node.
-    if (!edge.partial) for (const f of edge.from) openId.delete(f.key);
+    // Someone on both sides (地籍圖重測, or a giver who also receives) keeps holding.
+    const stays = new Set(edge.to.map(t => t.key));
+    if (!edge.partial) for (const f of edge.from) if (!stays.has(f.key)) openId.delete(f.key);
   }
   for (const o of a.current) {
-    const n = ensureOpen(keyOf(o), o.name, o.idno);
+    const n = ensureOpen(keyOf(o), o.name, o.idno, true);
     n.current = true; n.owner = o;
   }
   // A node can have more than one incoming edge (e.g. someone who already held a
