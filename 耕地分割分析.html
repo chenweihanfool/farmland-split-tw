@@ -171,6 +171,18 @@
     <div class="hist-timeline">
 
       <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v0.12</span><div class="hist-date">2026-12-01</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>89.1.4 後僅由一人繼承者不增加分割筆數</h3>
+          <ul>
+            <li class="fix">89.1.4 後的繼承若只由 1 人繼承，未因繼承形成共有，該繼承人不計入 B（附法規註解⑥）。例：修正前甲乙丙共有，99 年甲乙賣給非共有人，100 年丙由一子單獨繼承，原本丙子被標為「可分割・第3款繼承」，現改為不計；兩名其後買入者各自由一人繼承時，也不再算成 2 筆。</li>
+            <li class="fix">多人繼承後，其中一名繼承人死亡再由一人繼承，該單一繼承人承受原繼承人地位，仍照計（筆數不增不減）。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="hist-entry">
         <div class="hist-when"><span class="hist-ver">v0.11</span><div class="hist-date">2026-12-01</div></div>
         <div class="hist-rail"><div class="hist-dot"></div></div>
         <div class="hist-card">
@@ -305,7 +317,7 @@
 </dialog>
 <script>
 // 版本號只寫這裡；版本歷程最上面一筆必須同號（tests/offline.js 會檢查）
-const APP_VERSION = "0.11";
+const APP_VERSION = "0.12";
 document.getElementById("appVer").textContent = "v" + APP_VERSION;
 // 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
 // before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
@@ -327,6 +339,8 @@ const NOTES = {
         text: "耕地分割執行要點第10點僅容許「繼承人辦理繼承登記後，將繼受持分移轉予（同一分支之）繼承人」仍依第16條第1項第3款分割（內政部106年7月31日台內地字第1060428385號函）。本所有權人於" + AMEND_LABEL + "後以非繼承原因受讓該分支以外之持分，地籍資料不區分持分來源，從嚴認定不得單獨依第3款分割。" },
   n4: { mark: "④", title: "同一繼承分支內之持分移轉（容許）",
         text: "耕地分割執行要點第10點：繼承人辦理繼承登記後，將繼受持分移轉予繼承人者，得依本條例第十六條第一項第三款規定辦理分割（內政部106年7月31日台內地字第1060428385號函）。同一被繼承人之繼承人間移轉持分，不影響該分支之第3款適用。（另參內政部103年2月27日台內地字第1030087119號函曾採較嚴格見解，認繼承人間買賣、贈與、交換所成立之共有關係非源自繼承，無第3款適用；本工具依上開執行要點第10點認定，正式准駁請以最新規定為準。）" },
+  n6: { mark: "⑥", title: "僅由一人繼承（未因繼承形成共有）",
+        text: "農業發展條例第16條第1項第3款：「本條例中華民國八十九年一月四日修正施行後所繼承之耕地，得分割為單獨所有。」其立法目的在解決耕地因繼承而成為共有、致產權複雜之問題（內政部103年2月27日台內地字第1030087119號函引行政院農業委員會103年1月29日農企字第1030201394號函）。被繼承人之持分僅由一人繼承者，並未因繼承產生共有關係，該繼承人僅承受被繼承人原有之地位，不因此增加分割宗數；被繼承人如非第4款原共有人或第3款可分割之繼承人，其單一繼承人亦不得依第3款單獨分割。" },
   n5: { mark: "⑤", title: AMEND_LABEL + "後非因繼承取得之非原共有人（第4款共有存續）",
         text: "本所有權人非" + AMEND_LABEL + "修正施行前之共有人，亦非其後繼承取得（或所屬繼承分支已不得依第3款分割）。惟修正施行前共有人仍有人為現共有人，依內政部106年9月20日台內地字第1060435414號函及法務部110年4月8日法律字第11003504580號函之反面解釋，共有關係未全部變動，仍得依第4款分割；分割後宗數以修正施行前共有人數（A）為上限，且依第16條第2項不得超過現共有人人數。本所有權人計入現共有人數，但不增加宗數上限。" }
 };
@@ -484,7 +498,11 @@ function replay(recs) {
     let newGroup = null;
     if (isInherit && !isPreAmend) {
       const parent = [...stateByName.values()].map(s => s.group).find(g => g != null);
-      newGroup = { id: ++gSeq, parent: parent == null ? null : parent, date, reason,
+      // heirs: distinct people receiving the decedent's share in this inheritance.
+      // Only one heir means the inheritance created no co-ownership (see n6).
+      const decKeys = new Set(dels.map(keyOf));
+      const heirs = new Set(adds.concat(mods).map(keyOf).filter(k => k && !decKeys.has(k))).size;
+      newGroup = { id: ++gSeq, parent: parent == null ? null : parent, date, reason, heirs,
                    decedents: dels.map(r => ({ key: keyOf(r), name: r.name })), tainted: null };
       a.groups.set(newGroup.id, newGroup);
     }
@@ -597,14 +615,19 @@ function countable(list, dropStar) {
 // 第3款 status of one owner's holding: it counts only if it came from a post-cut-off
 // inheritance, the owner hasn't absorbed share from outside their branch, and neither
 // their branch nor any branch it descends from has transferred share out of itself.
+// The inheritance must also have created co-ownership: a branch with a single heir
+// adds no parcel, unless it only passes on the place of someone who was themselves one
+// of several heirs (some branch up the chain had 2 or more heirs).
 function inheritStatus(o, groups) {
   if (o.group == null) return { ok: false, kind: "none" };
   if (o.selfTaint) return { ok: false, kind: "self", group: groups.get(o.group) };
-  let g = groups.get(o.group);
+  let g = groups.get(o.group), multi = false;
   while (g) {
     if (g.tainted) return { ok: false, kind: "taint", group: g };
+    if (g.heirs >= 2) multi = true;
     g = g.parent == null ? null : groups.get(g.parent);
   }
+  if (!multi) return { ok: false, kind: "single", group: groups.get(o.group) };
   return { ok: true, kind: "ok", group: groups.get(o.group) };
 }
 
@@ -656,11 +679,13 @@ function judge(a, kWant, area, dropStar) {
     } else if (ih.ok) {
       st = { cls: "ok", label: "可分割・第3款繼承", basis: "3",
              detail: "繼承自 " + decedentsOf(ih.group) + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）" };
-    } else if (ih.kind === "taint" || ih.kind === "self") {
+    } else if (ih.kind === "taint" || ih.kind === "self" || ih.kind === "single") {
       const t = ih.group.tainted;
-      const note = ih.kind === "taint" ? "n2" : "n3";
+      const note = { taint: "n2", self: "n3", single: "n6" }[ih.kind];
       const detail = ih.kind === "taint"
         ? "所屬繼承分支（被繼承人 " + decedentsOf(ih.group) + "）於 " + fmt(t.date) + " 由 " + t.from + " 以「" + t.reason + "」移轉予分支以外之 " + t.to.join("、") + "，整個分支不計入 B"
+        : ih.kind === "single"
+        ? "繼承自 " + decedentsOf(ih.group) + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）僅由 1 人繼承，未因繼承形成共有，不增加宗數，不計入 B"
         : "受讓繼承分支以外之持分，不計入 B";
       heirsNo.push({ o, note, detail });
       st = A > 0 ? { cls: "co", label: "第4款共有存續（第3款不計）", note, detail }
@@ -931,7 +956,7 @@ function render(a, j) {
       + "<span><i class='box box-no'></i>不可分割（附法規註解）</span>"
       + "</div>";
     h += "<div class='ftree' id='ftree'>" + tree.html + "</div>";
-    const used = ["n1", "n2", "n3", "n4", "n5"].filter(k => usedNotes.has(k));
+    const used = ["n1", "n2", "n3", "n4", "n5", "n6"].filter(k => usedNotes.has(k));
     if (used.length) {
       h += "<div class='notes'><h4>法規註解</h4><ol>";
       for (const k of used) h += "<li><b>" + NOTES[k].mark + " " + esc(NOTES[k].title) + "</b>：" + esc(NOTES[k].text) + "</li>";
