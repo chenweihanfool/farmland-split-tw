@@ -137,7 +137,7 @@
   <div class="head-row">
     <div>
       <h1>耕地分割分析</h1>
-      <p class="sub">直接貼上異動索引全文。內網離線可用。基準日 89.1.4：買賣、贈與等法律行為看登記日期（民法758）；繼承、拍賣、徵收、判決等看原因發生日期（民法759）。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
+      <p class="sub">直接貼上異動索引全文。內網離線可用。基準日 89.1.4，以登記日期判定；其後不久登記的繼承、拍賣等會提示須調查原因發生日。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
     </div>
     <button type="button" class="ghost small" id="histBtn">版本歷程</button>
   </div>
@@ -175,11 +175,12 @@
         <div class="hist-card">
           <h3>基準日改為 89.1.4、修正施行前共有快照鎖定、答案改與現共有人數取小</h3>
           <ul>
-            <li class="fix">基準日由 89.1.28 更正為 89 年 1 月 4 日（含當日為修正施行前）。買賣、贈與、交換、遺贈、信託等依法律行為取得者看「登記日期」（民法第758條，契約早於基準日但登記在後仍算施行後）；繼承、拍賣、強制執行、徵收、判決等非依法律行為取得者看「原因發生日期」（民法第759條，例如繼承以死亡日為準），缺原因發生日期時才用登記日期。</li>
+            <li class="fix">基準日由 89.1.28 更正為 89 年 1 月 4 日（含當日為修正施行前），一律以登記日期判定（登記簿無原因發生日期）。</li>
+            <li class="feat">繼承、拍賣、強制執行、徵收、判決等非依法律行為取得者（民法第759條，於登記前即取得），若登記日期在 89.1.4 後兩年內，報告上方與權利沿革表會加註【須調查原因發生日】：原因發生日（例如死亡日）可能早於 89.1.4，屆時應改認為修正施行前。</li>
             <li class="fix">第4款：89.1.4 以前最後的共有狀態做成「修正施行前共有快照」並鎖定；只要快照中有 1 人仍為現共有人，不論其後沿革如何，A＝快照人數（法務部110.4.8法律字第11003504580號函、內政部106.9.20台內地字第1060435414號函）。</li>
             <li class="fix">答案由 min(A＋B, 可分割所有權人數) 改回 min(A＋B, 現共有人數)（第16條第2項）。89.1.4 後非因繼承取得的非原共有人改標藍色「第4款共有存續」，計入人數但不增加宗數。</li>
             <li class="fix">第4款原共有人若其後又於 89.1.4 後繼承，已計入 A 者不再重複計入 B。</li>
-            <li class="feat">沒有登記日期的記錄一律視為修正施行前，並在報告上方以黃色區塊列出、權利沿革表中標示，方便除錯；原因發生日在前但登記在施行後異動之後者也會提醒。</li>
+            <li class="feat">沒有登記日期的記錄一律視為修正施行前，並在報告上方以黃色區塊列出、權利沿革表中標示，方便除錯。</li>
             <li class="fix">排序改為自然排序（登記次序 9 排在 10 之前、收件字號位數不同也能正確排），同日同字號再依刪除→修改→新增、貼上順序排。</li>
             <li class="fix">預計宗數須為 1 以上的整數；「清除」會一併清掉預計宗數、面積並恢復「剔除 * 統編」。</li>
           </ul>
@@ -303,8 +304,8 @@
 <script>
 // 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
 // before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
-// 第3款. Which date counts depends on how the right was acquired (see acqDate).
-// Records with no 登記日期 are treated as pre-amendment and listed for checking.
+// 第3款. The registry has no 原因發生日期, so 登記日期 decides; records with none are
+// treated as pre-amendment and listed for checking.
 const AMEND = new Date(2000, 0, 4);
 const AMEND_LABEL = "89.1.4";
 const INHERIT = new Set(["繼承", "分割繼承", "遺贈", "遺囑繼承"]);
@@ -348,10 +349,6 @@ function grab(block, label) {
     const m = block.match(/登記日期[ \t:：]*([^\r\n]*)/);
     return m ? m[1].trim() : "";
   }
-  if (label === "原因發生日期") {
-    const m = block.match(/原因發生日(?:期)?[ \t:：]*([^\r\n]*)/);
-    return m ? m[1].trim() : "";
-  }
   if (label === "收件字號") {
     const m = block.match(/收件字號\s*([^\r\n]*)/);
     return m ? m[1].trim() : "";
@@ -368,7 +365,6 @@ function parseRecord(block) {
     parcel: grab(block, "地建號"),
     seq: grab(block, "登記次序"),
     date: rocToDate(grab(block, "登記日期")),
-    causeDate: rocToDate(grab(block, "原因發生日期")),
     reason: grab(block, "登記原因"),
     idno: grab(block, "權利人統一編號"),
     name: grab(block, "權利人"),
@@ -376,21 +372,17 @@ function parseRecord(block) {
   };
 }
 // 民法第759條: rights acquired other than by juristic act (繼承, 法院拍賣, 強制執行,
-// 徵收, 判決…) vest before registration, so the 原因發生日期 decides. 民法第758條:
-// rights acquired by juristic act (買賣, 贈與, 交換, 遺贈, 信託…) only vest on
-// registration, so the 登記日期 decides even if the contract was signed earlier.
+// 徵收, 判決…) vest before registration. The registry doesn't record when the cause
+// happened, so such a batch registered shortly after the cut-off may in fact be
+// pre-amendment; the report flags it 【須調查原因發生日】 instead of guessing.
 const NON_JURISTIC = new Set(["繼承", "分割繼承", "遺囑繼承", "拍賣", "法院拍賣", "強制執行", "徵收", "判決繼承"]);
 function isNonJuristic(reason) {
   const t = String(reason || "");
   return NON_JURISTIC.has(t) || /判決|拍賣|徵收|強制執行/.test(t);
 }
-// the date that decides pre/post amendment; null (= pre-amendment, flagged) when the
-// relevant date is missing. A non-juristic record without 原因發生日期 falls back to
-// 登記日期.
-function acqDate(r) {
-  return isNonJuristic(r.reason) ? (r.causeDate || r.date || null) : (r.date || null);
-}
-function effDate(r) { return r.date || r.causeDate || null; }
+// how long after the cut-off a non-juristic registration is still flagged
+const CAUSE_CHECK_UNTIL = new Date(2002, 0, 4); // 91.1.4 = 89.1.4 + 2 年
+
 // natural ordering so "9" < "10" and 收件字號 numbers of different widths sort right
 const natCmp = (x, y) => String(x || "").localeCompare(String(y || ""), "zh-Hant", { numeric: true });
 function isStar(id) { return String(id || "").startsWith("*"); }
@@ -411,7 +403,7 @@ function replay(recs) {
     // records with no 登記日期 (treated as pre-amendment), shown for checking
     undated: recs.filter(r => !r.date && (r.bu.includes("所有權") || r.bu.includes("標示"))),
     amendAt: null,       // date of the last batch folded into the pre-amendment snapshot
-    orderWarn: [],       // pre-amendment batches registered after a post-amendment one
+    causeCheck: [],      // non-juristic batches registered soon after the cut-off
 
     // 第3款 inheritance branches: one per post-cut-off inheritance event (one decedent's
     // estate). A branch is tainted once any member transfers share outside it.
@@ -419,14 +411,13 @@ function replay(recs) {
   };
   for (const r of mark) {
     if (r.reason === "分割" && r.action === "新增") {
-      a.created = effDate(r); a.createdReason = "分割";
+      a.created = r.date; a.createdReason = "分割";
     }
   }
-  // registry order: 登記日期 (or 原因發生日期 when 登記日期 is missing; records with
-  // neither go first, as pre-amendment), then 收件字號, 登記次序 numerically, then
+  // registry order: 登記日期 (records without one go first, as pre-amendment), then 收件字號, 登記次序 numerically, then
   // 刪除→修改→新增, then the order they were pasted in.
   const actRank = { "刪除": 0, "修改": 1, "新增": 2, "X": 2 };
-  const sortKey = (r) => { const d = r.date || r.causeDate; return d ? d.getTime() : -Infinity; };
+  const sortKey = (r) => r.date ? r.date.getTime() : -Infinity;
   const sorted = own.map((r, i) => ({ r, i })).sort((x, y) => {
     const dx = sortKey(x.r), dy = sortKey(y.r);
     if (dx !== dy) return dx < dy ? -1 : 1;
@@ -453,18 +444,16 @@ function replay(recs) {
   const owners = new Map();
   const order = { "刪除": 0, "修改": 1, "新增": 2, "X": 2 };
   let gSeq = 0;
-  let originR = null, originD = null, sawPost = false;
+  let originR = null, originD = null;
   for (const batch of batches) {
     const reason = batch[0].reason;
-    // effective date of the batch (民法758/759, see acqDate). A missing date counts
-    // as pre-amendment (on or before 89.1.4).
-    const date = batch.map(acqDate).find(d => d) || null;
-    const regDate = batch[0].date || null;
+    // 登記日期 of the batch; a missing date counts as pre-amendment (on or before 89.1.4)
+    const date = batch[0].date || null;
     const isResurvey = reason === "地籍圖重測";
     const isInherit = INHERIT.has(reason);
     const isPreAmend = !date || date <= AMEND;
-    if (!isPreAmend) sawPost = true;
-    else if (sawPost) a.orderWarn.push({ date, regDate, reason, receipt: batch[0].receipt });
+    const causeCheck = !isPreAmend && date <= CAUSE_CHECK_UNTIL && isNonJuristic(reason);
+    if (causeCheck) a.causeCheck.push({ date, reason, receipt: batch[0].receipt, names: batch.map(x => x.name).filter(Boolean).join("、") });
     const isTransfer = !isResurvey && !isInherit;
     const preSize = owners.size;
     const dels = batch.filter(r => r.action === "刪除");
@@ -566,7 +555,7 @@ function replay(recs) {
       originR = null; originD = null;
     }
     a.events.push({
-      date, regDate, pre: isPreAmend, undated: !regDate, reason, n: owners.size,
+      date, pre: isPreAmend, undated: !date, causeCheck, reason, n: owners.size,
       names: [...owners.values()].map(o => o.name),
       changed: batch.map(x => x.name).filter(Boolean).join("、"),
       section: batch[0].section, parcel: batch[0].parcel
@@ -892,16 +881,16 @@ function render(a, j) {
   const usedNotes = new Set();
   h += "<p class='verdict " + (j.maxProviso != null ? "ok" : "no") + "'>但書可分割宗數：" + (j.maxProviso == null ? "無（僅能走本文0.25）" : j.maxProviso + " 筆") + "</p>";
   if (a.undated.length) {
-    h += "<div class='warn'><b>⚠ 下列 " + a.undated.length + " 筆記錄沒有登記日期</b>，已一律視為 " + AMEND_LABEL + " 修正施行前（繼承等非法律行為有原因發生日期者以其判定），請核對原始資料：<ul>";
+    h += "<div class='warn'><b>⚠ 下列 " + a.undated.length + " 筆記錄沒有登記日期</b>，已一律視為 " + AMEND_LABEL + " 修正施行前，請核對原始資料：<ul>";
     for (const r of a.undated) {
       h += "<li>" + esc([r.bu, r.action, r.reason, r.name, r.idno, r.receipt ? "收件字號 " + r.receipt : "", r.seq ? "次序 " + r.seq : "",
-                         r.causeDate ? "原因發生 " + fmt(r.causeDate) : "無原因發生日期"].filter(Boolean).join("｜")) + "</li>";
+                        ].filter(Boolean).join("｜")) + "</li>";
     }
     h += "</ul></div>";
   }
-  if (a.orderWarn.length) {
-    h += "<div class='warn'><b>⚠ 原因發生日在基準日以前、但登記在施行後異動之後</b>：快照可能已含其間的施行後異動，請人工核對：<ul>";
-    for (const w of a.orderWarn) h += "<li>" + esc("原因發生 " + fmt(w.date) + "／登記 " + fmt(w.regDate) + " " + w.reason + (w.receipt ? " " + w.receipt : "")) + "</li>";
+  if (a.causeCheck.length) {
+    h += "<div class='warn'><b>⚠【須調查原因發生日】</b>下列繼承、拍賣等非依法律行為取得者，登記於 " + AMEND_LABEL + " 後不久，已依登記日期視為修正施行後。其原因發生日（例如被繼承人死亡日）若在 " + AMEND_LABEL + " 以前，依民法第759條應認為修正施行前取得，計算結果會不同，請調查：<ul>";
+    for (const w of a.causeCheck) h += "<li>" + esc(fmt(w.date) + " " + w.reason + (w.receipt ? "（" + w.receipt + "）" : "") + "：" + w.names) + "</li>";
     h += "</ul></div>";
   }
   h += "<div class='snap'><b>修正施行前共有快照（" + AMEND_LABEL + "，鎖定）</b>："
@@ -961,9 +950,9 @@ function render(a, j) {
   j.art4why.forEach(w => h += "<li>" + esc(w) + "</li>");
   h += "</ul><h3>第3款（B＝" + j.B + "）</h3><ul>";
   j.art3why.forEach(w => h += "<li>" + esc(w) + "</li>");
-  h += "</ul><h3>權利沿革</h3><table><tr><th>登記日期</th><th>判定日期</th><th>施行前後</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
+  h += "</ul><h3>權利沿革</h3><table><tr><th>登記日期</th><th>施行前後</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
   for (const ev of a.events) {
-    h += "<tr" + (ev.undated ? " class='undated'" : "") + "><td>" + (ev.undated ? "<b>無日期</b>" : fmt(ev.regDate)) + "</td><td>" + fmt(ev.date) + "</td><td>" + (ev.pre ? "前" : "後") + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
+    h += "<tr" + (ev.undated || ev.causeCheck ? " class='undated'" : "") + "><td>" + (ev.undated ? "<b>無日期</b>" : fmt(ev.date)) + "</td><td>" + (ev.pre ? "前" : "後") + (ev.causeCheck ? "<br><b>【須調查原因發生日】</b>" : "") + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
   }
   h += "</table><p class='sub'>第16條僅拘束耕地。正式准駁以謄本編定、面積及複丈為準。</p>";
   return h;
