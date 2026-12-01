@@ -247,10 +247,13 @@
         <div class="hist-when"><span class="hist-ver">v1.0.1</span><div class="hist-date">2026-12-01</div></div>
         <div class="hist-rail"><div class="hist-dot"></div></div>
         <div class="hist-card">
-          <h3>修正樹狀圖同一人斷成兩條</h3>
+          <h3>修正樹狀圖同一人斷成兩條、統編更正後被當成兩個人</h3>
           <ul>
             <li class="fix">地籍圖重測時同一人「刪除」後「新增」，樹狀圖會把他原本的節點結束，之後被繼承時另開一個沒有來源的「起登 —」節點，同一人出現兩次、兩條都斷尾。改為重測前後接續同一節點；給出持分的人若找不到開著的節點，也接續他最後一個節點。</li>
             <li class="fix">樹狀圖根節點的段名與地號一律取最新一筆（原本可能是重測前段名配重測後地號）。</li>
+            <li class="fix">統編變更（例如早期 * 開頭的統編，於書狀換給、統一編號更正後改為新統編）時，系統原本以為是兩個人：樹狀圖斷成兩條，且取消「剔除 * 統編」時已過世者仍被算進現共有人數。改為同一地號沿革中「同姓名、同登記次序」或「同統編」即視為同一人，顯示最新統編。</li>
+            <li class="fix">地籍圖重測只有「新增」、沒有「刪除」的所有權記錄時，原本會清掉該人的繼承分支資料（例如繼承後贈與他人者被標①，應為②），改為保留。</li>
+            <li class="fix">同一頁異動索引被貼上兩次時，自動略過完全相同的重複記錄（報告上方會註明略過幾筆），不再出現誤判的「？」連線。</li>
           </ul>
         </div>
       </div>
@@ -507,9 +510,18 @@ const natCmp = (x, y) => String(x || "").localeCompare(String(y || ""), "zh-Hant
 function isStar(id) { return String(id || "").startsWith("*"); }
 // a person's 統編 gains a leading * once they die, so compare identities without it
 function normKey(k) { return String(k || "").replace(/^\*/, ""); }
-function keyOf(r) { return normKey(r.idno) || r.name; }
+// r.key: the person's canonical identity, set by replay() so that a 統編 change
+// (統一編號更正, a new 統編 on 書狀換給 …) doesn't split one person into two.
+function keyOf(r) { return r.key || normKey(r.idno) || r.name; }
+function ownerKey(o) { return o.key || normKey(o.idno || o.name); }
 
-function replay(recs) {
+function replay(recsIn) {
+  // the same page printed twice gives byte-identical records; keep one of each
+  const seenRec = new Set(), recs = [];
+  for (const r of recsIn) {
+    const sig = JSON.stringify([r.bu, r.action, r.section, r.parcel, r.seq, r.date && r.date.getTime(), r.reason, r.idno, r.name, r.receipt]);
+    if (!seenRec.has(sig)) { seenRec.add(sig); recs.push(r); }
+  }
   const own = recs.filter(r => r.bu.includes("所有權"));
   const mark = recs.filter(r => r.bu.includes("標示"));
   const a = {
@@ -523,7 +535,8 @@ function replay(recs) {
     undated: recs.filter(r => !r.date && (r.bu.includes("所有權") || r.bu.includes("標示"))),
     amendAt: null,       // date of the last batch folded into the pre-amendment snapshot
     causeCheck: [],
-    recCount: recs.length,      // non-juristic batches registered soon after the cut-off
+    recCount: recs.length,
+    dupCount: recsIn.length - recs.length,      // non-juristic batches registered soon after the cut-off
 
     // 第3款 inheritance branches: one per post-cut-off inheritance event (one decedent's
     // estate). A branch is tainted once any member transfers share outside it.
@@ -544,6 +557,22 @@ function replay(recs) {
     return natCmp(x.r.receipt, y.r.receipt) || natCmp(x.r.seq, y.r.seq)
       || ((actRank[x.r.action] ?? 9) - (actRank[y.r.action] ?? 9)) || (x.i - y.i);
   }).map(o => o.r);
+
+  // Identity across 統編 changes: within a parcel's history the same name at the same
+  // 登記次序 is the same person, and the same 統編 is the same person. Link them to the
+  // key first seen. The latest 統編 shown (統一編號更正 records list the old, starred
+  // one, so they are skipped) is what the report displays and the * check uses.
+  const canonById = new Map(), canonByNS = new Map(), latestId = new Map();
+  for (const r of sorted) {
+    if (!r.name && !r.idno) continue;
+    const id = normKey(r.idno) || r.name;
+    const ns = r.name && r.seq ? r.name + "|" + r.seq : null;
+    const canon = (ns && canonByNS.get(ns)) || canonById.get(id) || id;
+    canonById.set(id, canon);
+    if (ns) canonByNS.set(ns, canon);
+    r.key = canon;
+    if (r.idno && r.reason !== "統一編號更正") latestId.set(canon, r.idno);
+  }
   const batches = [];
   let cur = [];
   const pushIf = (r) => {
@@ -640,14 +669,15 @@ function replay(recs) {
         const ex = owners.get(k);
         let group = null, selfTaint = false;
         if (isResurvey) {
-          const s = stateByName.get(r.name);
+          // a 重測 may list only the new-parcel 新增 records, without 刪除 ones
+          const s = stateByName.get(r.name) || ex;
           if (s) { group = s.group; selfTaint = s.selfTaint; }
         } else if (ex) {
           group = ex.group; selfTaint = ex.selfTaint || selfTaintKeys.has(k);
         } else if (newGroup) {
           group = newGroup.id;
         }
-        owners.set(k, { idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group, selfTaint });
+        owners.set(k, { key: k, idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group, selfTaint });
       } else if (r.action === "刪除") {
         owners.delete(k);
         if (isResurvey) {
@@ -661,7 +691,7 @@ function replay(recs) {
           o.name = r.name || o.name;
           o.seq = r.seq || o.seq;
           if (selfTaintKeys.has(k)) o.selfTaint = true;
-        } else owners.set(k, { idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group: null, selfTaint: false });
+        } else owners.set(k, { key: k, idno: r.idno, name: r.name, seq: r.seq, reason: r.reason, date: r.date, group: null, selfTaint: false });
       }
     }
 
@@ -694,7 +724,7 @@ function replay(recs) {
     // keep 段名 and 地號 from the same, latest record (after 地籍圖重測 both may change)
     if (batch[0].parcel && batch[0].parcel !== "部別") { a.parcel = batch[0].parcel; if (batch[0].section) a.section = batch[0].section; }
   }
-  a.current = [...owners.values()];
+  a.current = [...owners.values()].map(o => ({ ...o, idno: latestId.get(o.key) || o.idno }));
   a.originReason = originR || "";
   a.originDate = originD;
   return a;
@@ -705,7 +735,7 @@ function countable(list, dropStar) {
   const out = [];
   for (const o of list) {
     if (dropStar && isStar(o.idno)) continue;
-    const k = normKey(o.idno || o.name);
+    const k = ownerKey(o);
     if (seen.has(k)) continue;
     seen.add(k);
     out.push(o);
@@ -738,9 +768,9 @@ function judge(a, kWant, area, dropStar) {
   const cur = countable(a.current, dropStar);
   const D = cur.length;
   const pre = countable(a.amend, false);
-  const preKeys = new Set(pre.map(o => normKey(o.idno || o.name)));
-  const overlap = cur.filter(o => preKeys.has(normKey(o.idno || o.name)));
-  const overlapKeys = new Set(overlap.map(o => normKey(o.idno || o.name)));
+  const preKeys = new Set(pre.map(ownerKey));
+  const overlap = cur.filter(o => preKeys.has(ownerKey(o)));
+  const overlapKeys = new Set(overlap.map(ownerKey));
   const terminatedAfter = a.events.some(ev => ev.date && ev.date > AMEND && ev.n <= 1 && ev.reason !== "地籍圖重測");
   const createdAfter = a.created && a.created > AMEND && a.createdReason === "分割";
 
@@ -778,7 +808,7 @@ function judge(a, kWant, area, dropStar) {
     if (ih.ok && unitSize.get(ih.unit.id) < 2) { ih.ok = false; ih.kind = "dissolved"; }
   }
   for (const o of cur) {
-    const k = normKey(o.idno || o.name);
+    const k = ownerKey(o);
     const ih = ihOf.get(o);
     const isOrig = A > 0 && overlapKeys.has(k);
     // a 第4款 original co-owner already takes one parcel under A; don't count them again in B
@@ -959,7 +989,7 @@ function renderTree(a, j, usedNotes) {
     if (e.reason === "地籍圖重測") return "e-resur";
     return e.sameLevel ? "e-same" : "e-trans";
   };
-  const statusOfNode = (n) => n.current && n.owner ? j.status.get(normKey(n.owner.idno || n.owner.name)) : null;
+  const statusOfNode = (n) => n.current && n.owner ? j.status.get(ownerKey(n.owner)) : null;
   // what a collapsed branch hides: how many people, and which of them are 不可分割
   // (with their 註) so a folded printout still shows that a branch was disqualified
   function foldedText(id) {
@@ -1038,7 +1068,7 @@ function render(a, j) {
      + "<div class='big'>" + (ok ? j.maxProviso : 0) + "<small>筆</small></div>"
      + "<div class='lead'>" + (ok ? "得依但書分割，宗數上限 " + j.maxProviso + " 筆" : "不能依但書分割（僅能走本文 0.25 公頃）")
      + "<span>答案＝min(A＋B, 現共有人數)＝min(" + j.C + ", " + j.D + ")＝" + j.best + (ok ? "" : "，不足 2 筆") + "</span></div>"
-     + "<div class='parcel'>" + esc(parcelName) + "<br>解析 " + a.recCount + " 筆記錄・" + a.events.length + " 次異動</div></div>";
+     + "<div class='parcel'>" + esc(parcelName) + "<br>解析 " + a.recCount + " 筆記錄" + (a.dupCount ? "（略過重複 " + a.dupCount + " 筆）" : "") + "・" + a.events.length + " 次異動</div></div>";
   h += "<div class='kpis'>"
      + "<div class='kpi'><div class='k'>A 第4款</div><div class='v' data-kpi='A'>" + j.A + "</div><div class='d'>修正施行前共有快照人數（其中 1 人尚存即全數計入）</div></div>"
      + "<div class='kpi'><div class='k'>B 第3款</div><div class='v' data-kpi='B'>" + j.B + "</div><div class='d'>" + AMEND_LABEL + " 後因繼承形成共有、分支未移轉外人之繼承人數</div></div>"
@@ -1064,7 +1094,7 @@ function render(a, j) {
   }
   h += "<div class='snap'><b>修正施行前共有快照（" + AMEND_LABEL + "，鎖定）</b>："
      + (j.pre.length
-        ? j.pre.map(o => j.overlap.some(x => normKey(x.idno || x.name) === normKey(o.idno || o.name))
+        ? j.pre.map(o => j.overlap.some(x => ownerKey(x) === ownerKey(o))
               ? "<b>" + esc(o.name) + "</b>" : "<span class='gone-p'>" + esc(o.name) + "</span>").join("、")
           + "（共 " + j.pre.length + " 人，最後異動 " + fmt(a.amendAt) + "；粗體＝仍為現共有人" + (dropStarNote(j)) + "）"
         : "無（" + AMEND_LABEL + "以前無共有人資料）")

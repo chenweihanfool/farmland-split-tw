@@ -115,6 +115,23 @@ const CASES = [
   const tr = await pg.evaluate(() => ({ nm: [...document.querySelectorAll('#ftree .node .nm')].map(e => e.textContent.replace(/[①-⑥]/g, '')),
     root: document.querySelector('.node.st-root .nm').textContent }));
   check('地籍圖重測後同一人不重複、不斷尾 ' + JSON.stringify(tr), tr.nm.filter(n => n === '甲').length === 1 && tr.nm.filter(n => n === '乙').length === 1 && /新段/.test(tr.root));
+  // 實際案例匿名樣本：地籍圖重測（只有新增）、統編更正、同一頁貼兩次
+  const sample = fs.readFileSync(path.join(__dirname, 'samples', '重測與統編更正_匿名.txt'), 'utf8');
+  for (const dropStar of [true, false]) {
+    await pg.fill('#src', sample);
+    await pg.setChecked('#star', dropStar);
+    await pg.click('#run');
+    const sm = await pg.evaluate(() => {
+      const n = (k) => +document.querySelector('[data-kpi="' + k + '"]').textContent;
+      const nm = [...document.querySelectorAll('#ftree .node .nm')].map(e => e.textContent);
+      const count = (x) => nm.filter(t => t.replace(/[①-⑥]/g, '') === x).length;
+      return { A: n('A'), B: n('B'), D: n('D'), best: n('best'), one: count('林一'), three: count('林三'), chen: nm.find(t => t.startsWith('陳四')),
+        q: document.getElementById('ftree').textContent.includes('？'), dup: /略過重複 7 筆/.test(document.getElementById('out').textContent) };
+    });
+    check('匿名樣本（剔除*' + (dropStar ? '勾選' : '不勾') + '）：統編更正與重測後同一人不斷尾、陳四為②、略過重複頁 ' + JSON.stringify(sm),
+      sm.A === 0 && sm.B === 0 && sm.D === 7 && sm.best === 0 && sm.one === 1 && sm.three === 1 && sm.chen === '陳四②' && !sm.q && sm.dup);
+  }
+  await pg.setChecked('#star', true);
   check('分頁小圖示（內嵌，不需連網）', await pg.evaluate(() => /^data:image\/svg\+xml,/.test(document.querySelector('link[rel=icon]').href)));
   await pg.fill('#src', CASES[0].recs.join('\n'));
   await pg.fill('#area', 'abc'); await pg.click('#run');
