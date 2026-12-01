@@ -4,30 +4,80 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>耕地分割分析（農發條例第16條）</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20viewBox=%270%200%2032%2032%27%3E%3Crect%20x=%271%27%20y=%271%27%20width=%2730%27%20height=%2730%27%20rx=%277%27%20fill=%27%23166534%27/%3E%3Cpath%20d=%27M5%2011h22M5%2021h22%27%20stroke=%27%2386efac%27%20stroke-width=%271.2%27%20opacity=%27.7%27/%3E%3Cpath%20d=%27M16%204v24%27%20stroke=%27%23fef9c3%27%20stroke-width=%272.2%27%20stroke-dasharray=%273%202.2%27/%3E%3Cpath%20d=%27M9%2026c0-5%202-8%206-9-1%204-3%207-6%209z%27%20fill=%27%23bbf7d0%27/%3E%3Cpath%20d=%27M23%2026c0-5-2-8-6-9%201%204%203%207%206%209z%27%20fill=%27%234ade80%27/%3E%3C/svg%3E">
 <style>
-  :root { --bg:#f4f1ea; --card:#fff; --ink:#1c1917; --muted:#78716c; --line:#e7e5e4; --acc:#1d4ed8; --ok:#166534; --no:#b91c1c; }
+  :root { --bg:#f3f1ec; --card:#fff; --ink:#1c1917; --muted:#6b6560; --line:#e7e3dc; --acc:#166534; --acc-2:#14532d; --acc-soft:#ecfdf3; --ok:#166534; --no:#b91c1c; --co:#0369a1; --shadow:0 1px 2px rgba(28,25,23,.05), 0 4px 16px rgba(28,25,23,.05); }
   * { box-sizing: border-box; }
-  body { margin:0; font: 15px/1.55 "Microsoft JhengHei","Noto Sans TC",sans-serif; background:var(--bg); color:var(--ink); }
-  header { padding:20px 24px 8px; }
-  .head-row { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
-  h1 { margin:0 0 6px; font-size:22px; }
-  .appver { font-size:13px; font-weight:600; color:var(--muted); }
+  body { margin:0; font: 15px/1.6 "Microsoft JhengHei","Noto Sans TC",sans-serif; background:var(--bg); color:var(--ink); }
+  .topbar { position:sticky; top:0; z-index:5; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 24px; background:rgba(255,255,255,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:12px; min-width:0; }
+  .brand svg { width:38px; height:38px; flex:none; }
+  h1 { margin:0; font-size:20px; letter-spacing:.02em; }
+  .appver { display:inline-block; vertical-align:2px; margin-left:6px; font-size:12px; font-weight:700; color:var(--acc); background:var(--acc-soft); border:1px solid #bbf7d0; border-radius:999px; padding:0 8px; }
+  .tagline { margin:0; font-size:12.5px; color:var(--muted); }
   .sub { color:var(--muted); }
   .sub a { color:var(--acc); }
-  button.small { padding:6px 12px; font-size:13px; font-weight:600; flex:none; }
-  main { display:grid; grid-template-columns: 1fr; gap:16px; padding:8px 24px 24px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; }
-  label { display:block; font-weight:600; margin:8px 0 4px; }
-  textarea { width:100%; min-height:320px; padding:12px; border:1px solid var(--line); border-radius:8px; font:13px/1.4 Consolas,"Microsoft JhengHei",monospace; resize:vertical; }
-  input[type=text], input[type=number] { width:140px; padding:8px; border:1px solid var(--line); border-radius:8px; }
-  .row { display:flex; flex-wrap:wrap; gap:12px; align-items:center; margin-top:8px; }
-  button { background:var(--acc); color:#fff; border:0; border-radius:8px; padding:10px 16px; font-weight:700; cursor:pointer; }
+  main { display:grid; grid-template-columns:1fr; gap:20px; padding:20px 24px 32px; max-width:1680px; margin:0 auto; }
+  @media (min-width:1280px) {
+    main { grid-template-columns:400px minmax(0,1fr); align-items:start; }
+    .input-card { position:sticky; top:84px; }
+    .input-card textarea { min-height:calc(100vh - 470px); }
+  }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 20px; box-shadow:var(--shadow); min-width:0; }
+  .card-title { display:flex; align-items:center; gap:8px; margin:0 0 12px; font-size:15px; }
+  .step { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:var(--acc); color:#fff; font-size:12px; }
+  label { display:block; font-weight:600; font-size:13px; margin:0 0 4px; color:#44403c; }
+  textarea { width:100%; min-height:300px; padding:12px; border:1px solid var(--line); border-radius:10px; background:#fdfcfa; font:12.5px/1.45 Consolas,"Microsoft JhengHei",monospace; resize:vertical; }
+  textarea:focus, input:focus, select:focus { outline:2px solid #86efac; outline-offset:1px; border-color:var(--acc); }
+  input[type=text], input[type=number] { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:8px; font:inherit; font-size:14px; }
+  input:invalid { border-color:var(--no); }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:10px 12px; margin-top:12px; }
+  .opts .chk { grid-column:1 / -1; display:flex; align-items:center; gap:8px; font-weight:500; }
+  .opts .chk input { width:16px; height:16px; accent-color:var(--acc); }
+  .hint { font-size:12px; color:var(--muted); margin:6px 0 0; }
+  .actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .actions #run { flex:1 1 140px; }
+  button { background:var(--acc); color:#fff; border:0; border-radius:9px; padding:10px 16px; font:inherit; font-weight:700; cursor:pointer; transition:background .15s, box-shadow .15s; }
+  button:hover { background:var(--acc-2); }
+  button:focus-visible { outline:2px solid #86efac; outline-offset:2px; }
   button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
-  #out { font-size:14px; min-height:120px; }
+  button.ghost:hover { background:#f5f5f4; }
+  button.small { padding:6px 12px; font-size:13px; font-weight:600; flex:none; }
+  .rules { margin-top:14px; font-size:13px; border-top:1px dashed var(--line); padding-top:10px; }
+  .rules summary { cursor:pointer; font-weight:700; color:#44403c; }
+  .rules ul { margin:8px 0 0; padding-left:18px; color:#57534e; }
+  .rules li { margin:3px 0; }
+  #out { font-size:14px; min-height:160px; scroll-margin-top:80px; }
+  .result-card { scroll-margin-top:72px; }
+  #out.empty { display:grid; place-items:center; text-align:center; color:var(--muted); min-height:260px; border:2px dashed var(--line); border-radius:12px; }
+  .err { color:var(--no); font-weight:700; }
+  .hero { display:flex; flex-wrap:wrap; align-items:center; gap:16px 24px; padding:16px 20px; border-radius:12px; margin-bottom:14px; border:1px solid; }
+  .hero.ok { background:#f0fdf4; border-color:#bbf7d0; color:var(--ok); }
+  .hero.no { background:#fef2f2; border-color:#fecaca; color:var(--no); }
+  .hero .big { font-size:44px; font-weight:800; line-height:1; }
+  .hero .big small { font-size:18px; font-weight:700; margin-left:4px; }
+  .hero .lead { font-size:17px; font-weight:700; }
+  .hero .lead span { display:block; font-size:13px; font-weight:500; color:#57534e; }
+  .hero .parcel { margin-left:auto; text-align:right; font-size:13px; color:#57534e; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; margin-bottom:14px; }
+  .kpi { background:#fcfbf8; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .kpi .k { font-size:12px; color:var(--muted); }
+  .kpi .v { font-size:26px; font-weight:800; line-height:1.2; }
+  .kpi .d { font-size:11.5px; color:#78716c; }
+  .kpi.res { background:var(--acc-soft); border-color:#bbf7d0; }
+  .kpi.res .v { color:var(--acc); }
+  .sec { margin:18px 0 8px; font-size:15px; padding-bottom:4px; border-bottom:2px solid var(--line); }
   .verdict { font-size:18px; font-weight:700; margin:0 0 8px; }
   .ok { color:var(--ok); } .no { color:var(--no); }
+  .tip { background:#f0f9ff; border:1px solid #bae6fd; border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:13px; }
+  .tip b { color:var(--co); }
+  .tip ul { margin:4px 0 0; padding-left:18px; }
+  .print-head { display:none; }
+  .tbl { overflow-x:auto; }
   table { border-collapse:collapse; width:100%; font-size:13px; margin-top:8px; }
-  th, td { border:1px solid var(--line); padding:4px 6px; text-align:left; vertical-align:top; }
+  th, td { border:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  th { background:#f5f3ef; font-weight:700; white-space:nowrap; }
+  tbody tr:nth-child(even) td { background:#fcfbf8; }
   .legend { display:flex; flex-wrap:wrap; gap:10px 16px; font-size:12px; color:var(--muted); margin:8px 0; }
   .legend span { display:inline-flex; align-items:center; gap:5px; }
   .sw { display:inline-block; width:22px; height:0; border-top-width:2.5px; border-top-style:solid; }
@@ -38,14 +88,13 @@
   .box-ok { background:#dcfce7; border-color:#166534; }
   .box-no { background:#fee2e2; border-color:#b91c1c; }
   .box-co { background:#e0f2fe; border-color:#0369a1; }
-  .warn { background:#fef9c3; border:1px solid #facc15; border-radius:8px; padding:6px 12px; margin:0 0 12px; font-size:13px; }
+  .warn { background:#fefce8; border:1px solid #fde047; border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:13px; }
+  .warn ul { margin:4px 0 0; padding-left:18px; }
   .warn b { color:#a16207; }
-  .snap { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:6px 12px; margin:0 0 12px; font-size:14px; }
+  .snap { background:#eff6ff; border:1px solid #bfdbfe; border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:14px; }
   .snap .gone-p { color:var(--muted); text-decoration:line-through; }
   tr.undated td { background:#fef9c3; }
   .sw-same { border-color:#c2410c; border-top-style:dashed; }
-  .calc { background:#fcfbf8; border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:0 0 12px; font-size:14px; }
-  .calc-res { margin-top:4px; padding-top:4px; border-top:1px dashed var(--line); font-size:15px; }
   .tree-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px; }
   .tree-head h3 { margin:12px 0 4px; }
   .tree-ctl { display:flex; flex-wrap:wrap; align-items:center; gap:8px; font-size:13px; }
@@ -117,11 +166,22 @@
   .hist-card li { margin:3px 0; }
   .hist-card li.fix::marker { color:var(--no); }
   .hist-card li.feat::marker { color:var(--ok); }
+  @media (max-width:640px) {
+    .topbar { padding:10px 16px; }
+    main { padding:16px; }
+    .card { padding:14px 16px; }
+    .opts { grid-template-columns:1fr; }
+    .hero .parcel { margin-left:0; text-align:left; }
+    .tagline { display:none; }
+  }
   @media print {
     body { background:#fff; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
     .no-print { display:none !important; }
-    main { display:block; padding:0; }
-    .card { border:0; padding:0; }
+    main { display:block; padding:0; max-width:none; }
+    .card { border:0; padding:0; box-shadow:none; }
+    .print-head { display:flex; justify-content:space-between; align-items:baseline; border-bottom:2px solid var(--ink); padding-bottom:4px; margin-bottom:10px; }
+    .print-head b { font-size:18px; }
+    .kpi, .hero, .warn, .tip, .snap { break-inside:avoid; }
     .ftree { overflow:visible; border:0; background:#fff; padding:0; }
     .node { break-inside:avoid; }
     .notes { break-inside:avoid; }
@@ -134,32 +194,45 @@
 </style>
 </head>
 <body>
-<header class="no-print">
-  <div class="head-row">
+<header class="topbar no-print">
+  <div class="brand">
+    <svg aria-hidden='true' xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='1' y='1' width='30' height='30' rx='7' fill='#166534'/><path d='M5 11h22M5 21h22' stroke='#86efac' stroke-width='1.2' opacity='.7'/><path d='M16 4v24' stroke='#fef9c3' stroke-width='2.2' stroke-dasharray='3 2.2'/><path d='M9 26c0-5 2-8 6-9-1 4-3 7-6 9z' fill='#bbf7d0'/><path d='M23 26c0-5-2-8-6-9 1 4 3 7 6 9z' fill='#4ade80'/></svg>
     <div>
-      <h1>耕地分割分析 <span class="appver" id="appVer"></span></h1>
-      <p class="sub">直接貼上異動索引全文。內網離線可用。基準日 89.1.4，以登記日期判定；其後不久登記的繼承、拍賣等會提示須調查原因發生日。統編開頭為 * 視為死亡、不計入現共有人數。地籍圖重測視為同一宗。</p>
+      <h1>耕地分割分析<span class="appver" id="appVer"></span></h1>
+      <p class="tagline">農業發展條例第16條第1項第3、4款・分割筆數自動判定・內網離線可用</p>
     </div>
-    <button type="button" class="ghost small" id="histBtn">版本歷程</button>
   </div>
+  <button type="button" class="ghost small" id="histBtn">版本歷程</button>
 </header>
 <main>
-  <section class="card no-print">
-    <label for="src">異動索引內容</label>
-    <textarea id="src" placeholder="在此貼上異動索引（含地籍圖重測前後均可）…"></textarea>
-    <div class="row">
-      <label>預計宗數 <input id="k" type="number" min="1" step="1" placeholder="可空白（至少 1）"></label>
-      <label>總面積公頃 <input id="area" type="text" placeholder="可空白"></label>
-      <label><input id="star" type="checkbox" checked> 剔除 * 統編</label>
+  <section class="card input-card no-print">
+    <h2 class="card-title"><span class="step">1</span>貼上異動索引</h2>
+    <textarea id="src" placeholder="在此貼上地政異動索引全文（含地籍圖重測前後均可；記錄之間空白行或 ---- 分隔皆可）…" aria-label="異動索引內容"></textarea>
+    <div class="opts">
+      <div><label for="k">預計宗數</label><input id="k" type="number" min="1" step="1" placeholder="可空白，至少 1"></div>
+      <div><label for="area">總面積（公頃）</label><input id="area" type="text" inputmode="decimal" placeholder="可空白"></div>
+      <label class="chk"><input id="star" type="checkbox" checked> 剔除 * 統編（死亡者不計入現共有人）</label>
     </div>
-    <div class="row">
+    <div class="actions">
       <button type="button" id="run">開始分析</button>
       <button type="button" class="ghost" id="clr">清除</button>
       <button type="button" class="ghost" id="prt">列印報告</button>
     </div>
+    <p class="hint">快捷鍵：Ctrl＋Enter 開始分析。列印為 A3 橫向。</p>
+    <details class="rules">
+      <summary>判定規則摘要</summary>
+      <ul>
+        <li>基準日 89.1.4（含當日為修正施行前），以登記日期判定；其後 15 天內登記之繼承、拍賣等提示須調查原因發生日。</li>
+        <li><b>A</b>（第4款）：89.1.4 前最後共有狀態鎖定為快照，其中 1 人仍為現共有人，A＝快照人數。</li>
+        <li><b>B</b>（第3款）：89.1.4 後因繼承形成共有之繼承人數；分支有人移轉予分支以外之人整支不計；僅由 1 人繼承或繼承共有已回復為 1 人者不計。</li>
+        <li><b>答案</b>＝min(A＋B, 現共有人數)，不足 2 筆即不能依但書分割。</li>
+        <li>統編開頭 * 視為死亡；地籍圖重測視為同一宗。</li>
+      </ul>
+    </details>
   </section>
-  <section class="card">
-    <div id="out">尚未分析。</div>
+  <section class="card result-card">
+    <h2 class="card-title no-print"><span class="step">2</span>分析結果</h2>
+    <div id="out" class="empty">貼上異動索引後，按「開始分析」。</div>
   </section>
 </main>
 <dialog id="historyDialog" class="no-print">
@@ -169,6 +242,21 @@
   </div>
   <div class="hist-body">
     <div class="hist-timeline">
+
+      <div class="hist-entry">
+        <div class="hist-when"><span class="hist-ver">v1.0.0</span><div class="hist-date">2026-12-01</div></div>
+        <div class="hist-rail"><div class="hist-dot"></div></div>
+        <div class="hist-card">
+          <h3>正式版：繼承共有判定、套繪管制提醒、介面改版</h3>
+          <ul>
+            <li class="fix">第3款以「繼承是否增加共有狀態」判定：甲死亡由乙、丙繼承才形成繼承共有；僅由一人繼承不計。多人繼承後因繼承人間移轉等致現僅剩一人者，繼承共有已消滅，亦不計（法規註解⑥）。</li>
+            <li class="feat">每份報告加上「套繪管制提醒」：請查明公所及縣政府無套繪證明；耕地（農牧用地）有套繪仍得依第16條分割並轉載，其他農業用地有套繪須依農業用地興建農舍辦法第12條辦理。</li>
+            <li class="feat">介面改版：頂部標題列與小圖示（瀏覽器分頁也看得到）、寬螢幕左右兩欄（左輸入、右結果）、結果以大字筆數與 A／B／C／D／答案卡片呈現、判定規則摘要、Ctrl＋Enter 快捷鍵、手機版排版。</li>
+            <li class="feat">列印報告加上報告標題、地號、版本與列印日期。</li>
+            <li class="fix">總面積輸入非數字時提示錯誤（原本會直接判為面積不足）；法規註解在沒有樹狀圖時也會顯示；異動索引「部別」前有空白也能解析。</li>
+          </ul>
+        </div>
+      </div>
 
       <div class="hist-entry">
         <div class="hist-when"><span class="hist-ver">v0.12</span><div class="hist-date">2026-12-01</div></div>
@@ -317,7 +405,7 @@
 </dialog>
 <script>
 // 版本號只寫這裡；版本歷程最上面一筆必須同號（tests/offline.js 會檢查）
-const APP_VERSION = "0.12";
+const APP_VERSION = "1.0.0";
 document.getElementById("appVer").textContent = "v" + APP_VERSION;
 // 農發條例89年1月4日修正施行 is the cut-off for both provisions; a batch dated on or
 // before it belongs to the 第4款 pre-amendment co-ownership, inheritance after it is
@@ -339,8 +427,8 @@ const NOTES = {
         text: "耕地分割執行要點第10點僅容許「繼承人辦理繼承登記後，將繼受持分移轉予（同一分支之）繼承人」仍依第16條第1項第3款分割（內政部106年7月31日台內地字第1060428385號函）。本所有權人於" + AMEND_LABEL + "後以非繼承原因受讓該分支以外之持分，地籍資料不區分持分來源，從嚴認定不得單獨依第3款分割。" },
   n4: { mark: "④", title: "同一繼承分支內之持分移轉（容許）",
         text: "耕地分割執行要點第10點：繼承人辦理繼承登記後，將繼受持分移轉予繼承人者，得依本條例第十六條第一項第三款規定辦理分割（內政部106年7月31日台內地字第1060428385號函）。同一被繼承人之繼承人間移轉持分，不影響該分支之第3款適用。（另參內政部103年2月27日台內地字第1030087119號函曾採較嚴格見解，認繼承人間買賣、贈與、交換所成立之共有關係非源自繼承，無第3款適用；本工具依上開執行要點第10點認定，正式准駁請以最新規定為準。）" },
-  n6: { mark: "⑥", title: "僅由一人繼承（未因繼承形成共有）",
-        text: "農業發展條例第16條第1項第3款：「本條例中華民國八十九年一月四日修正施行後所繼承之耕地，得分割為單獨所有。」其立法目的在解決耕地因繼承而成為共有、致產權複雜之問題（內政部103年2月27日台內地字第1030087119號函引行政院農業委員會103年1月29日農企字第1030201394號函）。被繼承人之持分僅由一人繼承者，並未因繼承產生共有關係，該繼承人僅承受被繼承人原有之地位，不因此增加分割宗數；被繼承人如非第4款原共有人或第3款可分割之繼承人，其單一繼承人亦不得依第3款單獨分割。" },
+  n6: { mark: "⑥", title: "未因繼承形成共有（單一繼承人，或繼承共有已回復為一人）",
+        text: "農業發展條例第16條第1項第3款：「本條例中華民國八十九年一月四日修正施行後所繼承之耕地，得分割為單獨所有。」其立法目的在解決耕地因繼承而成為共有、致產權複雜之問題（內政部103年2月27日台內地字第1030087119號函引行政院農業委員會103年1月29日農企字第1030201394號函）。是否得依第3款分割，以繼承是否增加共有狀態為準：甲死亡由乙、丙繼承，形成繼承共有；甲死亡僅由乙一人繼承，並無繼承共有問題，不增加分割宗數。多人繼承後，因繼承人間移轉或死亡再由一人繼承等，致該繼承共有現僅剩一人者，繼承共有狀態已消滅，亦不增加分割宗數。" },
   n5: { mark: "⑤", title: AMEND_LABEL + "後非因繼承取得之非原共有人（第4款共有存續）",
         text: "本所有權人非" + AMEND_LABEL + "修正施行前之共有人，亦非其後繼承取得（或所屬繼承分支已不得依第3款分割）。惟修正施行前共有人仍有人為現共有人，依內政部106年9月20日台內地字第1060435414號函及法務部110年4月8日法律字第11003504580號函之反面解釋，共有關係未全部變動，仍得依第4款分割；分割後宗數以修正施行前共有人數（A）為上限，且依第16條第2項不得超過現共有人人數。本所有權人計入現共有人數，但不增加宗數上限。" }
 };
@@ -360,7 +448,7 @@ function fmt(dt) {
 }
 function grab(block, label) {
   if (label === "權利人") {
-    const m = block.match(/^權利人(?!統一)[ \t]*(\S[^\r\n]*)/m);
+    const m = block.match(/^[ \t]*權利人(?!統一)[ \t]*(\S[^\r\n]*)/m);
     return m ? m[1].trim() : "";
   }
   if (label === "登記日期") {
@@ -422,7 +510,8 @@ function replay(recs) {
     // records with no 登記日期 (treated as pre-amendment), shown for checking
     undated: recs.filter(r => !r.date && (r.bu.includes("所有權") || r.bu.includes("標示"))),
     amendAt: null,       // date of the last batch folded into the pre-amendment snapshot
-    causeCheck: [],      // non-juristic batches registered soon after the cut-off
+    causeCheck: [],
+    recCount: recs.length,      // non-juristic batches registered soon after the cut-off
 
     // 第3款 inheritance branches: one per post-cut-off inheritance event (one decedent's
     // estate). A branch is tainted once any member transfers share outside it.
@@ -615,20 +704,22 @@ function countable(list, dropStar) {
 // 第3款 status of one owner's holding: it counts only if it came from a post-cut-off
 // inheritance, the owner hasn't absorbed share from outside their branch, and neither
 // their branch nor any branch it descends from has transferred share out of itself.
-// The inheritance must also have created co-ownership: a branch with a single heir
-// adds no parcel, unless it only passes on the place of someone who was themselves one
-// of several heirs (some branch up the chain had 2 or more heirs).
+// 第3款 exists to resolve co-ownership created by inheritance, so the inheritance must
+// have increased co-ownership: A → b, c does; A → b alone doesn't (kind "single").
+// The co-ownership unit is the topmost inheritance in the chain with 2+ heirs; a later
+// single-heir inheritance inside it only passes a place on. judge() further drops a
+// unit whose surviving members have shrunk back to one person (kind "dissolved").
 function inheritStatus(o, groups) {
   if (o.group == null) return { ok: false, kind: "none" };
   if (o.selfTaint) return { ok: false, kind: "self", group: groups.get(o.group) };
-  let g = groups.get(o.group), multi = false;
+  let g = groups.get(o.group), unit = null;
   while (g) {
     if (g.tainted) return { ok: false, kind: "taint", group: g };
-    if (g.heirs >= 2) multi = true;
+    if (g.heirs >= 2) unit = g;
     g = g.parent == null ? null : groups.get(g.parent);
   }
-  if (!multi) return { ok: false, kind: "single", group: groups.get(o.group) };
-  return { ok: true, kind: "ok", group: groups.get(o.group) };
+  if (!unit) return { ok: false, kind: "single", group: groups.get(o.group) };
+  return { ok: true, kind: "ok", group: groups.get(o.group), unit };
 }
 
 function judge(a, kWant, area, dropStar) {
@@ -667,9 +758,16 @@ function judge(a, kWant, area, dropStar) {
   const status = new Map(); // normKey -> {cls, label, note, detail, basis}
   const heirsOK = [], heirsNo = [];
   const decedentsOf = (g) => g.decedents.map(d => d.name).join("、") || "？";
+  const ihOf = new Map(cur.map(o => [o, inheritStatus(o, a.groups)]));
+  // inheritance co-ownership that has shrunk back to one surviving member is gone
+  const unitSize = new Map();
+  for (const ih of ihOf.values()) if (ih.ok) unitSize.set(ih.unit.id, (unitSize.get(ih.unit.id) || 0) + 1);
+  for (const ih of ihOf.values()) {
+    if (ih.ok && unitSize.get(ih.unit.id) < 2) { ih.ok = false; ih.kind = "dissolved"; }
+  }
   for (const o of cur) {
     const k = normKey(o.idno || o.name);
-    const ih = inheritStatus(o, a.groups);
+    const ih = ihOf.get(o);
     const isOrig = A > 0 && overlapKeys.has(k);
     // a 第4款 original co-owner already takes one parcel under A; don't count them again in B
     if (ih.ok && !isOrig) heirsOK.push(o);
@@ -679,13 +777,15 @@ function judge(a, kWant, area, dropStar) {
     } else if (ih.ok) {
       st = { cls: "ok", label: "可分割・第3款繼承", basis: "3",
              detail: "繼承自 " + decedentsOf(ih.group) + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）" };
-    } else if (ih.kind === "taint" || ih.kind === "self" || ih.kind === "single") {
+    } else if (ih.kind === "taint" || ih.kind === "self" || ih.kind === "single" || ih.kind === "dissolved") {
       const t = ih.group.tainted;
-      const note = { taint: "n2", self: "n3", single: "n6" }[ih.kind];
+      const note = { taint: "n2", self: "n3", single: "n6", dissolved: "n6" }[ih.kind];
       const detail = ih.kind === "taint"
         ? "所屬繼承分支（被繼承人 " + decedentsOf(ih.group) + "）於 " + fmt(t.date) + " 由 " + t.from + " 以「" + t.reason + "」移轉予分支以外之 " + t.to.join("、") + "，整個分支不計入 B"
         : ih.kind === "single"
         ? "繼承自 " + decedentsOf(ih.group) + "（" + fmt(ih.group.date) + " " + ih.group.reason + "）僅由 1 人繼承，未因繼承形成共有，不增加宗數，不計入 B"
+        : ih.kind === "dissolved"
+        ? "繼承自 " + decedentsOf(ih.unit) + "（" + fmt(ih.unit.date) + " " + ih.unit.reason + "）之繼承人現僅剩 1 人，繼承共有已消滅，不增加宗數，不計入 B"
         : "受讓繼承分支以外之持分，不計入 B";
       heirsNo.push({ o, note, detail });
       st = A > 0 ? { cls: "co", label: "第4款共有存續（第3款不計）", note, detail }
@@ -909,7 +1009,26 @@ function dropStarNote(j) { return j.dropStar ? "；* 統編已剔除" : ""; }
 function render(a, j) {
   let h = "";
   const usedNotes = new Set();
-  h += "<p class='verdict " + (j.maxProviso != null ? "ok" : "no") + "'>但書可分割宗數：" + (j.maxProviso == null ? "無（僅能走本文0.25）" : j.maxProviso + " 筆") + "</p>";
+  for (const st of j.status.values()) if (st.note) usedNotes.add(st.note);
+  if (j.art4why.some(w => w.includes(NOTES.n1.mark))) usedNotes.add("n1");
+  const parcelName = ((a.section || "") + " " + (a.parcel || "")).trim() || "本筆土地";
+  const ok = j.maxProviso != null;
+  h += "<div class='print-head'><b>耕地分割分析報告</b><span>" + esc(parcelName) + "｜v" + APP_VERSION + "｜列印日期 " + fmt(new Date()) + "</span></div>";
+  h += "<div class='hero " + (ok ? "ok" : "no") + "'>"
+     + "<div class='big'>" + (ok ? j.maxProviso : 0) + "<small>筆</small></div>"
+     + "<div class='lead'>" + (ok ? "得依但書分割，宗數上限 " + j.maxProviso + " 筆" : "不能依但書分割（僅能走本文 0.25 公頃）")
+     + "<span>答案＝min(A＋B, 現共有人數)＝min(" + j.C + ", " + j.D + ")＝" + j.best + (ok ? "" : "，不足 2 筆") + "</span></div>"
+     + "<div class='parcel'>" + esc(parcelName) + "<br>解析 " + a.recCount + " 筆記錄・" + a.events.length + " 次異動</div></div>";
+  h += "<div class='kpis'>"
+     + "<div class='kpi'><div class='k'>A 第4款</div><div class='v' data-kpi='A'>" + j.A + "</div><div class='d'>修正施行前共有快照人數（其中 1 人尚存即全數計入）</div></div>"
+     + "<div class='kpi'><div class='k'>B 第3款</div><div class='v' data-kpi='B'>" + j.B + "</div><div class='d'>" + AMEND_LABEL + " 後因繼承形成共有、分支未移轉外人之繼承人數</div></div>"
+     + "<div class='kpi'><div class='k'>C＝A＋B</div><div class='v' data-kpi='C'>" + j.C + "</div><div class='d'>理論最大可分割筆數</div></div>"
+     + "<div class='kpi'><div class='k'>D 現共有人數</div><div class='v' data-kpi='D'>" + j.D + "</div><div class='d'>第16條第2項：宗數不得超過共有人人數</div></div>"
+     + "<div class='kpi res'><div class='k'>答案 min(C, D)</div><div class='v' data-kpi='best'>" + j.best + "</div><div class='d'>" + (j.best < 2 ? "不足 2 筆，等同不能依但書分割" : "可依但書分割之宗數上限") + "</div></div>"
+     + "</div>";
+  h += "<div class='tip'><b>ⓘ 套繪管制提醒</b>：申請分割前，請查明<b>公所及縣政府</b>核發之無套繪證明，確認為無套繪狀態。如有套繪：<ul>"
+     + "<li>耕地（使用地類別為農牧用地）：有套繪仍得依農業發展條例第16條分割，分割後轉載套繪即可。</li>"
+     + "<li>其他農業用地：有套繪者應依農業用地興建農舍辦法第12條辦理，未經解除套繪管制不得辦理分割。</li></ul></div>";
   if (a.undated.length) {
     h += "<div class='warn'><b>⚠ 下列 " + a.undated.length + " 筆記錄沒有登記日期</b>，已一律視為 " + AMEND_LABEL + " 修正施行前，請核對原始資料：<ul>";
     for (const r of a.undated) {
@@ -930,17 +1049,10 @@ function render(a, j) {
           + "（共 " + j.pre.length + " 人，最後異動 " + fmt(a.amendAt) + "；粗體＝仍為現共有人" + (dropStarNote(j)) + "）"
         : "無（" + AMEND_LABEL + "以前無共有人資料）")
      + "</div>";
-  h += "<div class='calc'>"
-     + "<div><b>A</b> 第4款：修正施行前共有快照人數（其中至少 1 人仍為現共有人即全數計入）＝<b>" + j.A + "</b></div>"
-     + "<div><b>B</b> 第3款：" + AMEND_LABEL + "後繼承、分支未移轉予分支以外之人之繼承人數＝<b>" + j.B + "</b></div>"
-     + "<div><b>C</b> 理論最大可分割筆數 A＋B＝<b>" + j.C + "</b></div>"
-     + "<div><b>D</b> 現共有人數（第16條第2項上限）＝<b>" + j.D + "</b></div>"
-     + "<div class='calc-res'>答案＝min(C, D)＝<b>" + j.best + "</b> 筆" + (j.best < 2 ? "（不足 2 筆，等同不能依但書分割）" : "") + "</div>"
-     + "</div>";
   const tree = renderTree(a, j, usedNotes);
   if (tree.html) {
     h += "<div class='tree-section'>";
-    h += "<div class='tree-head'><h3>移轉樹狀圖</h3><div class='tree-ctl no-print'>"
+    h += "<div class='tree-head'><h3 class='sec'>移轉樹狀圖</h3><div class='tree-ctl no-print'>"
        + "<button type='button' class='ghost small' data-tree='expand'>全部展開</button>"
        + "<button type='button' class='ghost small' data-tree='collapse'>全部摺疊</button>"
        + "<label>展開至第 <select id='treeDepth'>"
@@ -956,35 +1068,35 @@ function render(a, j) {
       + "<span><i class='box box-no'></i>不可分割（附法規註解）</span>"
       + "</div>";
     h += "<div class='ftree' id='ftree'>" + tree.html + "</div>";
-    const used = ["n1", "n2", "n3", "n4", "n5", "n6"].filter(k => usedNotes.has(k));
-    if (used.length) {
-      h += "<div class='notes'><h4>法規註解</h4><ol>";
-      for (const k of used) h += "<li><b>" + NOTES[k].mark + " " + esc(NOTES[k].title) + "</b>：" + esc(NOTES[k].text) + "</li>";
-      h += "</ol></div>";
-    }
     h += "</div>";
   }
-  h += "<div class='facts'>";
+  const used = ["n1", "n2", "n3", "n4", "n5", "n6"].filter(k => usedNotes.has(k));
+  if (used.length) {
+    h += "<div class='notes'><h4>法規註解</h4><ol>";
+    for (const k of used) h += "<li><b>" + NOTES[k].mark + " " + esc(NOTES[k].title) + "</b>：" + esc(NOTES[k].text) + "</li>";
+    h += "</ol></div>";
+  }
+  h += "<h3 class='sec'>基本資料</h3><div class='facts'>";
   h += "<div>地號沿革：" + esc(a.parcels.filter(p => !p.includes("部別")).join(" → ")) + "</div>";
   h += "<div>現共有人（" + j.D + "）：" + esc(j.names || "無") + "</div>";
   h += "<div>" + AMEND_LABEL + "以前共有人：" + esc(j.pre.map(x => x.name).join("、") || "無") + "（" + j.pre.length + " 人）</div>";
   h += "<div>最後單獨所有：" + fmt(a.lastSole) + " " + esc(a.lastSoleReason || "") + "</div>";
   h += "</div>";
-  h += "<h3>結論</h3>";
+  h += "<h3 class='sec'>結論</h3>";
   for (const r of j.results) {
     h += "<p><b>分割成 " + r.k + " 筆：" + r.verdict + "</b></p><ul>";
     for (const w of r.why) h += "<li>" + esc(w) + "</li>";
     h += "</ul>";
   }
-  h += "<h3>第4款（A＝" + j.A + "）</h3><ul>";
+  h += "<h3 class='sec'>第4款（A＝" + j.A + "）</h3><ul>";
   j.art4why.forEach(w => h += "<li>" + esc(w) + "</li>");
-  h += "</ul><h3>第3款（B＝" + j.B + "）</h3><ul>";
+  h += "</ul><h3 class='sec'>第3款（B＝" + j.B + "）</h3><ul>";
   j.art3why.forEach(w => h += "<li>" + esc(w) + "</li>");
-  h += "</ul><h3>權利沿革</h3><table><tr><th>登記日期</th><th>施行前後</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr>";
+  h += "</ul><h3 class='sec'>權利沿革</h3><div class='tbl'><table><thead><tr><th>登記日期</th><th>施行前後</th><th>地號</th><th>原因</th><th>人數</th><th>本批</th></tr></thead><tbody>";
   for (const ev of a.events) {
     h += "<tr" + (ev.undated || ev.causeCheck ? " class='undated'" : "") + "><td>" + (ev.undated ? "<b>無日期</b>" : fmt(ev.date)) + "</td><td>" + (ev.pre ? "前" : "後") + (ev.causeCheck ? "<br><b>【須調查原因發生日】</b>" : "") + "</td><td>" + esc((ev.section||"") + " " + (ev.parcel||"")) + "</td><td>" + esc(ev.reason) + "</td><td>" + ev.n + "</td><td>" + esc(ev.changed) + "</td></tr>";
   }
-  h += "</table><p class='sub'>第16條僅拘束耕地。正式准駁以謄本編定、面積及複丈為準。</p>";
+  h += "</tbody></table></div><p class='sub'>第16條僅拘束耕地。正式准駁以謄本編定、面積及複丈為準。</p>";
   return h;
 }
 
@@ -1031,38 +1143,45 @@ window.addEventListener("afterprint", () => {
   if (t) t.style.zoom = "";
 });
 
-document.getElementById("run").onclick = () => {
-  const text = document.getElementById("src").value;
-  const recs = text.split(/(?=^部別[\t ])/m).map(parseRecord).filter(Boolean);
-  if (!recs.length) {
-    document.getElementById("out").textContent = "無法解析。請貼上含「部別」的異動索引全文。";
-    return;
-  }
-  const dropStar = document.getElementById("star").checked;
-  const k = document.getElementById("k").value.trim();
-  if (k && !(/^\d+$/.test(k) && +k >= 1)) {
-    document.getElementById("out").textContent = "預計宗數須為 1 以上的整數（或留空）。";
-    return;
-  }
-  const areaS = document.getElementById("area").value.trim();
+const $ = (id) => document.getElementById(id);
+function showMsg(msg, isErr) {
+  const out = $("out");
+  out.classList.add("empty");
+  out.innerHTML = isErr ? "<span class='err'>" + esc(msg) + "</span>" : esc(msg);
+}
+function runAnalysis() {
+  const text = $("src").value;
+  const recs = text.split(/(?=^[ \t]*部別[\t ])/m).map(parseRecord).filter(Boolean);
+  if (!recs.length) return showMsg("無法解析。請貼上含「部別」的異動索引全文。", true);
+  const k = $("k").value.trim();
+  if (k && !(/^\d+$/.test(k) && +k >= 1)) return showMsg("預計宗數須為 1 以上的整數（或留空）。", true);
+  const areaS = $("area").value.trim();
+  if (areaS && !(/^\d*\.?\d+$/.test(areaS) && +areaS > 0)) return showMsg("總面積須為大於 0 的數字（公頃），或留空。", true);
   const a = replay(recs);
-  const j = judge(a, k ? +k : null, areaS ? parseFloat(areaS) : null, dropStar);
-  const out = document.getElementById("out");
+  const j = judge(a, k ? +k : null, areaS ? +areaS : null, $("star").checked);
+  const out = $("out");
+  out.classList.remove("empty");
   out.innerHTML = render(a, j);
   wireTree(out);
-};
-document.getElementById("k").addEventListener("input", (ev) => {
-  const v = ev.target.value;
-  if (v !== "" && (+v < 1 || !Number.isInteger(+v))) ev.target.setCustomValidity("至少為 1 的整數");
-  else ev.target.setCustomValidity("");
+  if (window.matchMedia("(max-width:1279px)").matches) out.closest(".result-card").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("run").onclick = runAnalysis;
+$("src").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter" && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); runAnalysis(); }
 });
-document.getElementById("clr").onclick = () => {
-  document.getElementById("src").value = "";
-  document.getElementById("k").value = "";
-  document.getElementById("k").setCustomValidity("");
-  document.getElementById("area").value = "";
-  document.getElementById("star").checked = true;
-  document.getElementById("out").textContent = "尚未分析。";
+$("k").addEventListener("input", (ev) => {
+  const v = ev.target.value;
+  ev.target.setCustomValidity(v !== "" && (+v < 1 || !Number.isInteger(+v)) ? "至少為 1 的整數" : "");
+});
+$("area").addEventListener("input", (ev) => {
+  const v = ev.target.value.trim();
+  ev.target.setCustomValidity(v !== "" && !(/^\d*\.?\d+$/.test(v) && +v > 0) ? "大於 0 的數字" : "");
+});
+$("clr").onclick = () => {
+  for (const id of ["src", "k", "area"]) { $(id).value = ""; $(id).setCustomValidity(""); }
+  $("star").checked = true;
+  showMsg("貼上異動索引後，按「開始分析」。");
+  $("src").focus();
 };
 document.getElementById("prt").onclick = () => {
   window.print();
